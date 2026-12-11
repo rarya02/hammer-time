@@ -1,0 +1,77 @@
+import type { DefendLevel } from './types';
+
+export const DEFEND_LEVELS: DefendLevel[] = [
+  {
+    kind: 'defend',
+    id: 'hold-the-line',
+    title: 'Hold the Line',
+    briefing: 'A double-sided attacker is hammering row 6. Stop every flip, as cheaply as you can.',
+    hint: 'A counter table that watches the two busiest rows is far cheaper than refreshing everything more often.',
+    debrief:
+      'Against a plain double-sided attacker, a small TRR table is enough and costs much less than faster refresh or high probability PARA. The catch is that attackers do not stay plain.',
+    sim: { seed: 811, refreshInterval: 64, overrides: [{ row: 6, col: 7, threshold: 0.3 }] },
+    target: { row: 6, col: 7 },
+    attackPattern: [5, 7],
+    tickBudget: 640,
+    allowedDefenses: ['none', 'refreshRate', 'para', 'trr', 'graphene'],
+    startDefense: { id: 'none' },
+    par: 15,
+    reference: { id: 'trr', tableSize: 2, threshold: 12 },
+    failing: [
+      { id: 'none' },
+      { id: 'para', p: 0.02 },
+      { id: 'trr', tableSize: 2, threshold: 32 },
+      { id: 'refreshRate', multiplier: 1 },
+    ],
+  },
+  {
+    kind: 'defend',
+    id: 'flood-warning',
+    title: 'Flood Warning',
+    briefing: 'This attacker cycles through decoy rows to overflow your tables.',
+    hint: 'Count the distinct rows in the attack. A table smaller than that gets flooded. Graphene sizes itself to the window instead.',
+    debrief:
+      'Many-sided patterns defeat any tracker with fewer entries than the attacker has rows. Graphene avoids guessing by sizing its counters to the maximum activations per window, so no pattern can flood it.',
+    sim: { seed: 822, refreshInterval: 64, overrides: [{ row: 6, col: 22, threshold: 0.25 }] },
+    target: { row: 6, col: 22 },
+    attackPattern: [5, 7, 11, 13, 2],
+    tickBudget: 640,
+    allowedDefenses: ['none', 'refreshRate', 'para', 'trr', 'graphene'],
+    startDefense: { id: 'trr', tableSize: 2, threshold: 8 },
+    par: 16,
+    reference: { id: 'graphene', counters: 8, threshold: 8, radius: 1 },
+    failing: [
+      { id: 'none' },
+      { id: 'trr', tableSize: 2, threshold: 8 },
+      { id: 'trr', tableSize: 4, threshold: 8 },
+    ],
+  },
+  {
+    kind: 'defend',
+    id: 'blast-radius',
+    title: 'Blast Radius',
+    briefing: 'On this chip, rows two away also leak. The attacker hammers rows 4 and 8.',
+    hint: 'Refreshing only the immediate neighbors helps the attacker here. Widen the radius.',
+    debrief:
+      'When distance-2 disturbance matters, a defense that refreshes only adjacent rows misses the victim and its refreshes add even more disturbance. Graphene with a radius of 2 refreshes the real victim directly.',
+    sim: {
+      seed: 833,
+      refreshInterval: 64,
+      disturbance: { d2: 0.003 },
+      overrides: [{ row: 6, col: 4, threshold: 0.15 }],
+    },
+    target: { row: 6, col: 4 },
+    attackPattern: [4, 8],
+    tickBudget: 640,
+    allowedDefenses: ['none', 'refreshRate', 'para', 'trr', 'graphene'],
+    startDefense: { id: 'trr', tableSize: 4, threshold: 8 },
+    par: 15,
+    reference: { id: 'graphene', counters: 4, threshold: 20, radius: 2 },
+    failing: [
+      { id: 'none' },
+      { id: 'trr', tableSize: 4, threshold: 8 },
+      { id: 'graphene', counters: 4, threshold: 8, radius: 1 },
+      { id: 'para', p: 0.3 },
+    ],
+  },
+];
