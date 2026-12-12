@@ -9,7 +9,6 @@ import '@fontsource/ibm-plex-mono/latin-500.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './styles/tokens.css';
 import './styles.css';
-import './styles/bench.css';
 import './styles/world.css';
 
 createRoot(document.getElementById('root')!).render(

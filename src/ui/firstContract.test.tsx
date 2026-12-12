@@ -289,10 +289,10 @@ describe('contract 1 on the bench', () => {
     open();
     const meter = screen.getByRole('meter', { name: 'Lock bit charge' });
     expect(meter.getAttribute('aria-valuenow')).toBe('100');
-    expect(document.querySelector('.bench-readout')!.textContent).toContain('0 of 128');
+    expect(document.querySelector('.stat-grid dd')!.textContent).toBe('0/128');
     click(/Row 5, attacker/);
     click('Step');
-    expect(document.querySelector('.bench-readout')!.textContent).toContain('1 of 128');
+    expect(document.querySelector('.stat-grid dd')!.textContent).toBe('1/128');
     expect(Number(meter.getAttribute('aria-valuenow'))).toBeLessThan(100);
   });
 
@@ -305,7 +305,7 @@ describe('contract 1 on the bench', () => {
     expect(sheet()!.querySelector('[role="status"]')!.textContent).toBe('BREACHED');
     expect(screen.getByLabelText('3 of 3 stars')).toBeTruthy();
     expect(sheet()!.textContent).toContain('flipped on tick 45');
-    expect(progress()['first-hammer']).toMatchObject({ completed: true, stars: 3 });
+    expect(progress()['first-hammer']).toMatchObject({ completed: true, stars: 3, bestTicks: 45 });
   });
 
   it('stamps a failed run HELD and says why in plain words', async () => {
@@ -319,7 +319,7 @@ describe('contract 1 on the bench', () => {
 
     click('Try again');
     expect(sheet()).toBeNull();
-    expect(document.querySelector('.bench-readout')!.textContent).toContain('0 of 128');
+    expect(document.querySelector('.stat-grid dd')!.textContent).toBe('0/128');
     // The pattern is kept, so the player can see what to change.
     expect(has(/Step 1: row 10\. Remove\./)).toBe(true);
   });

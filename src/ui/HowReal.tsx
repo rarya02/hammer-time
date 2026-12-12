@@ -23,9 +23,10 @@ function wallBound() {
 export function HowReal() {
   const w = wallBound();
   return (
-    <div className="screen prose">
-      <p className="eyebrow">Honesty about the model</p>
-      <h2>How real is this?</h2>
+    <article className="paper manual prose">
+      <div className="sheet-frame">
+      <p className="manual-head">Service manual / appendix A: honesty about the model</p>
+      <h1 className="manual-title">How real is this?</h1>
       <p className="lede">
         Hammer Time is a teaching simulation, not an exploit. It runs no code against your memory. The mechanisms are
         real; the numbers and the defenses are simplified so a puzzle fits on one screen.
@@ -125,6 +126,7 @@ export function HowReal() {
           Over</em>, USENIX Security 2022). Mitigative refreshes become hammers.
         </li>
       </ul>
-    </div>
+      </div>
+    </article>
   );
 }

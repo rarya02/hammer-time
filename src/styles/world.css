@@ -551,9 +551,6 @@ a.dymo:hover {
 .bench-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(250px, 22vw, 310px);
-  grid-template-areas:
-    'board rack'
-    'deck rack';
   gap: 14px 18px;
   width: 100%;
   max-width: 1480px;
@@ -561,12 +558,38 @@ a.dymo:hover {
   padding: 0;
   outline: none;
   flex: 1;
+  align-items: start;
   align-content: start;
+}
+/* Board over deck on the left, scope over the rack on the right. Each column keeps its own height,
+   so a tall rack never pushes the deck away from the board. */
+.bench-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+/* Defender levels and the sandbox add a bay of settings on the left. */
+.bench-main.with-bay {
+  grid-template-columns: clamp(230px, 19vw, 280px) minmax(0, 1fr) clamp(240px, 20vw, 300px);
+  max-width: 1640px;
+}
+.bay {
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+}
+/* A defended chip has one more instrument in the rack, so the others give up their trim. */
+.defended .scope-foot,
+.defended .grille,
+.defended .intercom .lamp-row {
+  display: none;
+}
+.defended .intercom {
+  grid-template-columns: minmax(70px, 30%) 1fr;
 }
 
 /* The eval board */
 .board {
-  grid-area: board;
   position: relative;
   padding: 8px 34px 26px;
   border-radius: 12px;
@@ -928,7 +951,6 @@ a.dymo:hover {
 
 /* The rack of instruments */
 .rack {
-  grid-area: rack;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1084,7 +1106,6 @@ a.dymo:hover {
 
 /* The control deck: brushed aluminium */
 .deck {
-  grid-area: deck;
   position: relative;
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -1505,60 +1526,131 @@ a.dymo:hover {
   margin-top: 18px;
 }
 
-/* ------------------------------------------- tutorial cards on the bench */
+/* ------------------------------------------------------------- tutorial */
 
+/* Everything except the current subject sits under a scrim. It is drawn as a
+   shadow, so it never blocks the pointer or hides anything from a screen reader. */
+.tut-spot {
+  position: fixed;
+  z-index: var(--z-scrim);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 200vmax rgba(3, 4, 8, 0.74),
+    0 0 34px rgba(233, 238, 246, 0.28);
+  pointer-events: none;
+  transition:
+    top 0.28s ease,
+    left 0.28s ease,
+    width 0.28s ease,
+    height 0.28s ease;
+}
 /* The coach is an index card in the manual's hand, propped in the rack under the handler. */
-.bench .coach {
+.coach {
   position: relative;
   margin-top: 22px;
   z-index: var(--z-sheet);
   padding: 14px 18px 14px;
-  border: none;
-  border-radius: 2px;
   border-top: 5px solid var(--stamp-red);
+  border-radius: 2px;
   background: linear-gradient(180deg, var(--paper), var(--paper-lo));
   color: var(--paper-ink);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
   transform: rotate(0.8deg);
 }
-.bench .coach::before {
-  display: none;
-}
-.bench .coach-step {
+.coach-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
   color: var(--paper-soft);
   font: 700 0.72rem var(--legend);
+  letter-spacing: 0.16em;
 }
-.bench .pips i {
+.pips {
+  display: flex;
+  gap: 4px;
+}
+.pips i {
+  width: 14px;
+  height: 4px;
   background: #b9ae90;
 }
-.bench .pips i.on {
+.pips i.on {
   background: var(--stamp-red);
 }
-.bench .coach h3 {
+.coach h3 {
+  margin: 0 0 6px;
   color: var(--paper-ink);
   font: 700 1.7rem/1.05 var(--legend);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
-.bench .coach p,
-.bench .coach .live {
+.coach p {
+  margin: 0 0 12px;
   color: var(--paper-ink);
 }
-.bench .coach .link-btn {
-  color: var(--pencil);
+.coach-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
 }
-.bench .coach .btn.primary {
+.coach .link-btn {
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--pencil);
+  font: 500 0.85rem var(--mono);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.coach .btn.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   min-height: 44px;
+  padding: 8px 16px;
   border: 2.5px solid var(--stamp-red);
-  border-radius: 0;
   background: var(--stamp-red);
   color: #fff6ea;
   font: 700 1.05rem var(--legend);
   letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
   box-shadow: 4px 4px 0 var(--paper-ink);
 }
-.bench .coach-wait {
+.coach-wait {
   color: var(--paper-soft);
+  font-size: 0.8rem;
 }
-.bench .keycap {
-  color: inherit;
+.coach .live {
+  color: var(--paper-ink);
+  font-variant-numeric: tabular-nums;
+}
+.keycap {
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: none;
+  font: 500 0.7rem var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+/* A key hint means nothing on a touch screen. */
+@media (hover: none), (pointer: coarse) {
+  .keycap,
+  .key-hint {
+    display: none;
+  }
+}
+@keyframes cursor-blink {
+  50% {
+    opacity: 0;
+  }
 }
 /* Fewer dials while the tutorial is teaching, and room for its card. */
 .bench.tutorial-on .scope-foot {
@@ -1722,15 +1814,77 @@ a.dymo:hover {
 
 /* How to play is a page of the manual. */
 .howto {
+  width: min(560px, calc(100vw - 24px));
+  padding: 22px 22px 18px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
   border: none;
   border-radius: 2px;
   border-top: 5px solid var(--stamp-red);
   background: linear-gradient(180deg, var(--paper), var(--paper-lo));
   color: var(--paper-ink);
 }
+.howto::backdrop,
+.manual-dialog::backdrop {
+  background: rgba(3, 4, 8, 0.74);
+}
 .howto h2 {
+  margin: 0 0 14px;
   color: var(--paper-ink);
   font: 700 1.9rem var(--legend);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.howto ol {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.howto li {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+.howto li p {
+  margin: 0;
+}
+.howto .keys {
+  margin: 0 0 16px;
+  font-size: 0.8rem;
+}
+.howto .row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.howto .btn {
+  min-height: 42px;
+  padding: 6px 16px;
+  cursor: pointer;
+}
+/* Three tiny pictograms built from the same cells the game uses. */
+.pict {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 5px;
+  border-radius: 3px;
+  background: #050609;
+}
+.pict i {
+  aspect-ratio: 1;
+  background: var(--teal);
+}
+.pict i.a {
+  background: var(--amber);
+}
+.pict i.d {
+  background: var(--teal-deep);
+}
+.pict i.f {
+  background: var(--flip);
 }
 .howto li p,
 .howto .keys {
@@ -1767,13 +1921,64 @@ a.dymo:hover {
     padding: 8px 10px 0;
     gap: 8px;
   }
-  .bench-main {
+  .bench-main,
+  .bench-main.with-bay {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
+      'scope'
       'board'
+      'bay'
       'rack'
       'deck';
     gap: 10px;
+  }
+  .bench-main.no-scope {
+    grid-template-areas:
+      'board'
+      'bay'
+      'rack'
+      'deck';
+  }
+  /* The columns dissolve, so the scope can go first and the deck last. */
+  .bench-col {
+    display: contents;
+  }
+  .board {
+    grid-area: board;
+  }
+  .scope {
+    grid-area: scope;
+  }
+  .bay {
+    grid-area: bay;
+  }
+  .rack {
+    grid-area: rack;
+  }
+  .deck {
+    grid-area: deck;
+  }
+  /* The oscilloscope rides at the top of the screen, clear of the deck, however far the chip is scrolled. */
+  .scope {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    margin: 0 -10px;
+    border-radius: 0 0 12px 12px;
+    padding: 6px 10px 8px;
+  }
+  .scope .screw {
+    display: none;
+  }
+  .scope-head .legend {
+    padding-left: 2px;
+  }
+  .scope .scope-pct {
+    display: block;
+  }
+  .bay {
+    max-height: none;
+    overflow: visible;
   }
   .bench-top {
     gap: 8px;
@@ -1872,10 +2077,7 @@ a.dymo:hover {
   .probe-tag {
     display: none;
   }
-  /* Scope and counters side by side, the handler across the full width under them. */
   .rack {
-    display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     gap: 10px;
   }
   .unit {
@@ -1889,16 +2091,11 @@ a.dymo:hover {
     display: none;
   }
   .scope-tube {
-    aspect-ratio: 16 / 10;
-    margin: 6px;
-  }
-  .counters {
-    grid-template-columns: 1fr;
-    gap: 6px;
-    align-content: center;
+    aspect-ratio: auto;
+    height: 96px;
+    margin: 6px 6px 2px;
   }
   .intercom {
-    grid-column: 1 / -1;
     grid-template-columns: 64px 1fr;
     padding-bottom: 8px;
   }
@@ -2015,7 +2212,7 @@ a.dymo:hover {
   .bench.tutorial-on .deck {
     position: relative;
   }
-  .bench .coach {
+  .coach {
     position: fixed;
     left: 0;
     right: 0;
@@ -2024,6 +2221,18 @@ a.dymo:hover {
     transform: none;
     padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
     box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6);
+  }
+  .coach h3 {
+    font-size: 1.4rem;
+  }
+  .coach-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    text-align: center;
+  }
+  .coach .btn.primary {
+    justify-content: center;
+    min-height: 50px;
   }
   .result-sheet .stamp {
     top: 96px;
@@ -2059,5 +2268,1030 @@ a.dymo:hover {
   .attract {
     width: 170vw;
     bottom: -2%;
+  }
+}
+
+/* =====================================================================
+   Everything added when the whole game moved onto the bench.
+   ===================================================================== */
+
+/* -------------------------------------------------------- top strip */
+
+.bench-top-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.bench-top-right .plate {
+  margin: 0;
+}
+button.dymo {
+  border: none;
+  cursor: pointer;
+}
+button.dymo:hover {
+  color: var(--amber);
+}
+.sound-dymo .state {
+  color: var(--phosphor);
+}
+.sound-dymo[aria-checked='false'] .state {
+  color: #9a978c;
+}
+
+/* A strip of paper across the bench: something new on this chip, or a pointer to the tutorial. */
+.note-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 7px 14px;
+  border-left: 5px solid var(--stamp-red);
+  font: 500 0.88rem/1.4 var(--mono);
+}
+.note-strip p {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.note-strip a {
+  color: var(--stamp-red);
+  font-weight: 600;
+}
+.callout-tag {
+  padding: 1px 8px 0;
+  border: 3px solid var(--stamp-red);
+  color: var(--stamp-red);
+  font: 700 0.95rem var(--legend);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+}
+.callout-filed {
+  color: var(--pencil);
+  font: 700 1.15rem/1 var(--hand);
+  white-space: nowrap;
+}
+.note-x {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: none;
+  background: none;
+  color: var(--paper-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.key.small {
+  min-height: 34px;
+  padding: 3px 12px;
+  font-size: 0.9rem;
+  box-shadow: 3px 3px 0 var(--paper-ink);
+}
+.callout {
+  animation: note-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) rotate(-1deg);
+  }
+}
+
+/* ---------------------------------------------------------- the die */
+
+.row-slot.scripted {
+  color: var(--amber);
+  font-weight: 700;
+}
+.jack.lit.fixed {
+  cursor: default;
+}
+
+/* ---------------------------------------------------- instruments */
+
+.scope-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.scope-head .legend {
+  margin: 0;
+}
+/* Only a phone needs the scope to carry its own number. */
+.scope .scope-pct {
+  display: none;
+  width: 92px;
+  padding: 3px 6px 2px;
+}
+.counters {
+  align-items: end;
+}
+.counter-note {
+  display: block;
+  margin-top: 3px;
+  color: var(--enamel-ink);
+  font: 600 0.68rem var(--mono);
+  white-space: nowrap;
+}
+
+/* The defense, behind glass: its table is drawn in phosphor, counts as rows of lamps. */
+.dglass {
+  padding: 8px 10px;
+  color: var(--phosphor);
+  font: 500 0.74rem/1.4 var(--mono);
+}
+.dnote {
+  margin: 4px 0 0;
+}
+.dglass .dnote b {
+  color: #e9fff2;
+}
+.dtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.dtable th {
+  padding: 1px 4px 3px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.dtable td {
+  padding: 2px 4px;
+}
+.dglass .dtable tr.hit td {
+  color: #fff;
+  font-weight: 700;
+}
+/* The row that will be pushed out next. A mark as well as a color. */
+.dtable tr.evict td:first-child::before {
+  content: '> ';
+}
+.dglass .dtable tr.evict td {
+  color: var(--amber);
+}
+.dempty {
+  opacity: 0.55;
+}
+.lamps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.lamps-row {
+  display: inline-flex;
+  gap: 2px;
+  flex: 1;
+}
+.lamps-row i {
+  flex: 1;
+  max-width: 12px;
+  height: 11px;
+  border-radius: 1px;
+  background: rgba(125, 255, 176, 0.13);
+}
+.lamps-row i.on {
+  background: var(--phosphor);
+  box-shadow: 0 0 5px rgba(125, 255, 176, 0.8);
+}
+.lamps-row i.on.hot {
+  background: var(--danger);
+  box-shadow: 0 0 6px var(--danger);
+}
+.lamps-num {
+  min-width: 1.6em;
+  text-align: right;
+}
+.dpair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 10px;
+}
+.dfacts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  margin: 0;
+}
+.dfacts dd {
+  margin: 0;
+  color: #e9fff2;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* The same table on paper, for the result sheet. */
+.paper .dtable {
+  font: 500 0.78rem/1.4 var(--mono);
+  color: var(--paper-ink);
+}
+.paper .dtable th,
+.paper .dtable td {
+  border: 1.5px solid var(--paper-ink);
+  padding: 2px 7px;
+  opacity: 1;
+}
+.paper .dtable tr.evict td,
+.paper .dtable tr.hit td {
+  font-weight: 700;
+}
+.paper .lamps-row i {
+  background: none;
+  border: 1px solid var(--paper-soft);
+  box-shadow: none;
+}
+.paper .lamps-row i.on,
+.paper .lamps-row i.on.hot {
+  background: var(--paper-ink);
+  box-shadow: none;
+}
+.paper .dnote,
+.paper .dfacts {
+  font: 500 0.78rem/1.4 var(--mono);
+}
+.paper .dfacts dd {
+  color: var(--paper-ink);
+}
+
+/* Hint keys on the handler's unit */
+.hint-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hint-key {
+  min-height: 30px;
+  padding: 3px 10px;
+  border: none;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #3b3e45, #1b1d21);
+  box-shadow:
+    0 3px 0 #08090a,
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  color: #e9e6dc;
+  font: 700 0.78rem var(--legend);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.hint-key.show-me {
+  background: linear-gradient(180deg, #ffc56b, var(--amber));
+  color: #2a1700;
+}
+.hint-key:focus-visible,
+.tape-skip:focus-visible,
+.preset:focus-visible,
+.bay-reset:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+/* The bay: the defense picker and chip settings, on an enamel panel. */
+.bay {
+  padding: 14px 14px 16px;
+}
+.bay legend {
+  margin: 0 0 8px;
+  padding-left: 12px;
+  color: var(--enamel-ink);
+  font: 700 0.9rem var(--legend);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.bay .radio-grid {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.bay .radio-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  padding: 5px 8px;
+  border: 1.5px solid rgba(42, 39, 31, 0.35);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+}
+.bay .radio-card.checked {
+  border-color: var(--enamel-ink);
+  background: #1b1d21;
+  color: #f4f1e8;
+  box-shadow: inset 0 2px 5px #000;
+}
+.bay .radio-card input {
+  grid-row: span 2;
+  margin-top: 3px;
+  accent-color: var(--amber);
+}
+.bay .radio-title {
+  font: 700 1rem var(--legend);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+/* Only the chosen defense explains itself, to keep the panel short. */
+.bay .radio-blurb {
+  display: none;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: #cfcbbd;
+}
+.bay .radio-card.checked .radio-blurb {
+  display: block;
+}
+.bay .slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.4em;
+  align-items: center;
+  gap: 0 8px;
+  margin: 6px 0;
+  font-size: 0.78rem;
+  color: var(--enamel-ink);
+}
+.bay .slider label {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+.bay .slider input[type='range'] {
+  width: 100%;
+  accent-color: #14161a;
+}
+.bay .slider output {
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bay .slider input[type='number'] {
+  grid-column: 1 / -1;
+  padding: 4px 6px;
+  border: 1.5px solid var(--enamel-ink);
+  border-radius: 4px;
+  background: #f4efe2;
+  color: var(--enamel-ink);
+  font: inherit;
+}
+.bay .check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: var(--enamel-ink);
+}
+.bay .params {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1.5px solid rgba(42, 39, 31, 0.35);
+}
+.bay-reset {
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--enamel-ink);
+  font: 700 0.8rem var(--legend);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Sandbox presets, soldered to the board's strip */
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-right: auto;
+}
+.preset {
+  min-height: 30px;
+  padding: 2px 10px;
+  border: 1px solid var(--gold-lo);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #4a3a14, #2a2009);
+  color: var(--gold-hi);
+  font: 700 0.82rem var(--legend);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.preset.selected {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: #2a1700;
+}
+
+/* ------------------------------------------------- the result sheet */
+
+.result-sheet {
+  max-height: none;
+}
+.stamp.good {
+  color: var(--stamp-red);
+}
+.stamp.bad {
+  color: var(--paper-ink);
+}
+.sheet-evidence {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  margin-top: 12px;
+}
+.sheet-evidence > :only-child {
+  grid-column: 1 / -1;
+  max-width: 420px;
+}
+.evidence-cap {
+  margin: 0 0 4px;
+  color: var(--paper-soft);
+  font: 700 0.72rem var(--legend);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.plot {
+  margin: 0;
+}
+.plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 2px solid var(--paper-ink);
+}
+.plot-paper {
+  fill: #f4f0e2;
+}
+.plot-grid path {
+  stroke: #9cb4d6;
+  stroke-width: 0.5;
+}
+.plot-grid path.major {
+  stroke-width: 1.1;
+}
+.plot-refresh {
+  stroke: var(--paper-ink);
+  stroke-width: 1.2;
+  stroke-dasharray: 2 4;
+}
+.plot-flip {
+  stroke: var(--stamp-red);
+  stroke-width: 2;
+  stroke-dasharray: 8 5;
+}
+.plot-flip-label {
+  fill: var(--stamp-red);
+  font: 700 9px var(--legend);
+  letter-spacing: 1.5px;
+}
+.plot-label {
+  fill: var(--paper-soft);
+  font: 500 8px var(--mono);
+}
+.plot-trace {
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.plot-ring {
+  fill: none;
+  stroke: var(--pencil);
+  stroke-width: 2.2;
+}
+.plot-hand {
+  fill: var(--pencil);
+  font: 700 15px var(--hand);
+}
+
+/* ---------------------------------------------------- field manual */
+
+.page-main {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding-bottom: 30px;
+  outline: none;
+}
+.manual {
+  padding: 14px;
+  transform: rotate(-0.3deg);
+}
+.manual-title {
+  margin: 14px 0 2px;
+  color: var(--paper-ink);
+  font: 700 2.4rem/1 var(--legend);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.manual-count {
+  margin: 0 0 12px;
+  color: var(--paper-soft);
+  font-size: 0.85rem;
+}
+.manual-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 4px 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.manual-list li {
+  padding: 9px 0 10px;
+  border-top: 1.5px solid var(--paper-ink);
+  break-inside: avoid;
+}
+.manual-list h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 3px;
+  color: var(--paper-ink);
+  font: 700 1.15rem var(--legend);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.manual-list .sec {
+  color: var(--paper-soft);
+  font: 500 0.8rem var(--mono);
+  letter-spacing: 0;
+}
+.manual-line {
+  margin: 0 0 3px;
+  font: 600 0.88rem/1.45 var(--mono);
+}
+.manual-more {
+  margin: 0;
+  color: var(--paper-soft);
+  font: 400 0.82rem/1.45 var(--mono);
+}
+/* A section not yet met is struck out with a marker. */
+.redacted {
+  display: inline-block;
+  width: 9.5em;
+  height: 0.95em;
+  background: var(--paper-ink);
+  transform: rotate(-0.6deg);
+}
+.manual-keys-h {
+  margin: 14px 0 4px;
+  padding-top: 10px;
+  border-top: 2.5px solid var(--paper-ink);
+  color: var(--paper-ink);
+  font: 700 0.95rem var(--legend);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.manual-keys {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.9;
+}
+.manual-dialog {
+  width: min(900px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  padding: 10px 10px 0;
+  border: none;
+  background: transparent;
+  overflow-y: auto;
+}
+.manual-dialog .manual {
+  transform: none;
+}
+.manual-close {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 14px 14px;
+}
+/* "How real is this?" as a page of the same manual */
+.manual.prose {
+  transform: none;
+}
+.manual.prose h3 {
+  margin: 20px 0 6px;
+  padding-top: 10px;
+  border-top: 1.5px solid var(--paper-ink);
+  color: var(--paper-ink);
+  font: 700 1.1rem var(--legend);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.manual.prose p,
+.manual.prose li {
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.manual.prose li {
+  margin: 6px 0;
+}
+.manual.prose a {
+  color: var(--stamp-red);
+}
+.manual.prose .lede {
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------ campaign map */
+
+.map-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  grid-template-areas:
+    'parity side'
+    'act1 side'
+    'act2 side';
+  gap: 16px 26px;
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  outline: none;
+  align-content: start;
+}
+.map-parity {
+  grid-area: parity;
+  display: flex;
+  align-items: flex-end;
+}
+.map-parity .unit {
+  padding: 4px;
+  border-radius: 50%;
+}
+.map-parity .face-tube {
+  width: 64px;
+  margin: 5px;
+}
+.map-parity .tape {
+  margin: 0 0 8px -4px;
+  min-height: 0;
+  padding: 8px 14px 12px;
+}
+.map-act {
+  position: relative;
+  padding: 12px 20px 22px;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0 3px, transparent 3px 6px),
+    linear-gradient(180deg, var(--pcb), var(--pcb-deep));
+  box-shadow:
+    0 0 0 2px #06160f,
+    inset 0 0 0 5px rgba(217, 180, 90, 0.22),
+    0 24px 40px rgba(0, 0, 0, 0.7);
+}
+.map-act:nth-of-type(1) {
+  grid-area: act1;
+}
+.map-act:nth-of-type(2) {
+  grid-area: act2;
+}
+.map-act.sealed {
+  filter: saturate(0.5) brightness(0.8);
+}
+.map-act-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+  color: rgba(240, 244, 236, 0.85);
+  font: 500 0.85rem var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.map-path {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 22px 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.map-chip {
+  position: relative;
+  list-style: none;
+}
+/* The trace that runs from each socket to the next */
+.map-path .map-chip:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 38px;
+  width: 26px;
+  height: 3px;
+  background: var(--gold);
+  opacity: 0.7;
+}
+.map-chip a,
+.map-locked {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  color: inherit;
+  text-decoration: none;
+}
+.map-socket {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 12px 8px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #2a3242, #171c27 30%, #10141c);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.14),
+    0 8px 14px rgba(0, 0, 0, 0.6);
+  transition: transform 0.12s;
+}
+.map-pkg {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  padding: 9px 8px 8px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #24262c, #0d0e11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  text-align: center;
+}
+.map-pkg::before,
+.map-pkg::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 7px;
+  background: repeating-linear-gradient(90deg, transparent 0 3px, var(--gold) 3px 8px, transparent 8px 12px);
+}
+.map-pkg::before {
+  top: -7px;
+}
+.map-pkg::after {
+  bottom: -7px;
+  filter: brightness(0.75);
+}
+.map-pkg b {
+  color: rgba(236, 240, 246, 0.9);
+  font: 700 1.05rem var(--legend);
+  letter-spacing: 0.14em;
+}
+.map-pkg i {
+  color: rgba(214, 220, 228, 0.6);
+  font: 500 0.62rem var(--mono);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+a:hover .map-socket,
+a:focus-visible .map-socket {
+  transform: translateY(-3px);
+}
+.map-chip a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+/* A sealed chip is still in its anti-static bag. */
+.map-bag {
+  position: absolute;
+  inset: 2px;
+  border-radius: 5px;
+  background: repeating-linear-gradient(135deg, rgba(190, 200, 220, 0.3) 0 4px, rgba(60, 70, 90, 0.45) 4px 8px);
+  border: 1px dashed rgba(220, 228, 240, 0.5);
+}
+.map-stamp {
+  position: absolute;
+  right: 2px;
+  bottom: 4px;
+  padding: 0 6px;
+  border: 2.5px solid var(--stamp-red);
+  color: var(--stamp-red);
+  background: rgba(236, 227, 204, 0.92);
+  font: 700 0.72rem var(--legend);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: rotate(-9deg);
+}
+.map-stamp.ink {
+  border-color: var(--paper-ink);
+  color: var(--paper-ink);
+}
+.map-title {
+  color: #f1ead6;
+  font: 700 1.05rem var(--legend);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.map-status {
+  color: rgba(240, 244, 236, 0.72);
+  font: 500 0.74rem/1.35 var(--mono);
+}
+.map-status.open {
+  color: var(--amber);
+  font-weight: 600;
+}
+.map-status.open::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+  animation: led-blink 1.2s steps(2) infinite;
+}
+.map-stars {
+  color: var(--amber);
+  font-size: 1.05rem;
+  letter-spacing: 0.1em;
+}
+.map-stars .dim {
+  opacity: 0.4;
+}
+.map-best {
+  display: block;
+}
+.map-chip.locked .map-title,
+.map-chip.locked .dymo {
+  opacity: 0.55;
+}
+.map-side {
+  grid-area: side;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.map-side .map-chip {
+  padding: 12px 14px 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--pcb), var(--pcb-deep));
+  box-shadow:
+    0 0 0 2px #06160f,
+    inset 0 0 0 4px rgba(217, 180, 90, 0.22),
+    0 18px 30px rgba(0, 0, 0, 0.7);
+}
+.map-settings {
+  position: relative;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #a9aeb6, #7d838c 55%, #5d626a);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    0 12px 20px rgba(0, 0, 0, 0.7);
+}
+.map-settings .toggle {
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: start;
+  gap: 10px;
+}
+.map-settings .toggle-track {
+  width: 46px;
+  height: 22px;
+}
+.map-settings .toggle-track i {
+  top: -2px;
+  left: -2px;
+  width: 26px;
+  height: 26px;
+  transition: left 0.12s;
+}
+.map-settings .toggle[aria-checked='true'] .toggle-track i {
+  left: 22px;
+}
+.map-settings .toggle[aria-checked='false'] .toggle-track i {
+  top: -2px;
+}
+.map-links {
+  display: flex;
+  gap: 14px;
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+}
+.map-links a {
+  color: #14161a;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------- phone, for the above */
+
+@media (max-width: 980px) {
+  .bench-top-right .plate {
+    display: none;
+  }
+  .manual-btn {
+    font-size: 0.8rem;
+    padding: 3px 8px 2px;
+    margin-top: 8px;
+  }
+  .note-strip {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+  .callout-filed {
+    display: none;
+  }
+  .presets {
+    justify-content: center;
+    margin: 0;
+  }
+  .board-strip {
+    flex-wrap: wrap;
+  }
+  .sheet-layer {
+    place-items: start center;
+    padding: 8px;
+  }
+  .sheet-evidence {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sheet-stars {
+    gap: 4px;
+  }
+  .star-label {
+    font-size: 0.64rem;
+    letter-spacing: 0.06em;
+  }
+  .map-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'parity'
+      'act1'
+      'act2'
+      'side';
+  }
+  .map-act {
+    padding: 10px 12px 18px;
+  }
+  .map-path {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 14px;
+  }
+  .map-path .map-chip:not(:last-child)::after {
+    display: none;
+  }
+  .manual-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .manual-title {
+    font-size: 1.9rem;
+  }
+  .deck-side .fader input {
+    width: 130px;
+  }
+}
+
+/* ------------------------------------------------ fit and finish */
+
+/* With a bay beside it the board is narrower, so its strip carries less. */
+.with-bay .board-name {
+  display: none;
+}
+.with-bay .board-leds {
+  margin-left: 4px;
+}
+.counters {
+  align-items: start;
+}
+.counters > div {
+  min-width: 0;
+}
+
+@media (max-width: 980px) {
+  /* Pinned to the top of the screen, the scope carries the lock charge itself. */
+  .scope .scope-pct {
+    display: block;
+  }
+  .counters {
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)) !important;
+  }
+}
+
+@media (max-width: 980px) {
+  /* On a narrow sheet the stamp gets a line of its own instead of landing on the facts. */
+  .result-sheet .stamp {
+    position: static;
+    display: inline-block;
+    margin: 12px 0 0 6px;
+    transform: rotate(-4deg);
+    font-size: 2.3rem;
+  }
+  .sheet-table {
+    min-height: 0;
+  }
+  .sheet-reason {
+    margin-top: 14px;
   }
 }
