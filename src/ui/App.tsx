@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
 import { AttackScreen } from './AttackScreen';
+import { BenchScreen } from './bench/BenchScreen';
 import { DefendScreen } from './DefendScreen';
 import { HowReal } from './HowReal';
 import { LevelSelect } from './LevelSelect';
@@ -154,6 +155,26 @@ export function App() {
     );
   }
 
+  // The first contract is played on the bench, which is a full screen of its own.
+  if (route.kind === 'attack' && attackId === FIRST) {
+    return (
+      <BenchScreen
+        key={attackId}
+        level={ATTACK_LEVELS[route.index]}
+        number={route.index + 1}
+        progress={progress[attackId]}
+        hasNext={route.index + 1 < ATTACK_LEVELS.length}
+        tutorial={tutorialOnOffer}
+        muted={settings.muted}
+        onToggleSound={toggleSound}
+        onTutorialDone={onTutorialDone}
+        onComplete={onAttackComplete}
+        onFailedRun={onFailedRun}
+        onNext={() => go(`#/attack/${ATTACK_LEVELS[route.index + 1].id}`)}
+      />
+    );
+  }
+
   // Someone who arrives by link at a later screen, with nothing saved, gets a pointer to the tutorial.
   const onLevelScreen = route.kind === 'attack' || route.kind === 'defend' || route.kind === 'sandbox';
   const showNewHere = onLevelScreen && attackId !== FIRST && tutorialOnOffer && !hasCleared && !bannerDismissed;
@@ -211,8 +232,6 @@ export function App() {
             total={ATTACK_LEVELS.length}
             progress={progress[attackId]}
             hasNext={route.index + 1 < ATTACK_LEVELS.length || DEFEND_LEVELS.length > 0}
-            tutorial={attackId === FIRST && tutorialOnOffer}
-            onTutorialDone={onTutorialDone}
             onComplete={onAttackComplete}
             onFailedRun={onFailedRun}
             onNext={() =>
