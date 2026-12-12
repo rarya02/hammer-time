@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadProgress, recordResult, saveProgress, starsFor, type StorageLike } from './progress';
+import { loadProgress, recordResult, saveProgress, type StorageLike } from './progress';
 
 function memoryStorage(): StorageLike & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -42,11 +42,5 @@ describe('progress', () => {
     expect(p.d).toMatchObject({ bestOverhead: 20, stars: 2, completed: true });
     p = recordResult(p, 'd', { completed: false, failedRuns: 3 });
     expect(p.d.completed).toBe(true);
-  });
-
-  it('awards stars relative to par', () => {
-    expect(starsFor(10, 15)).toBe(3);
-    expect(starsFor(25, 15)).toBe(2);
-    expect(starsFor(60, 15)).toBe(1);
   });
 });

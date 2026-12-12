@@ -32,13 +32,25 @@ export interface AttackLevel extends LevelBase {
   concede?: { afterFailedRuns: number; explanation: string };
 }
 
+/**
+ * The family of attacks a defender level represents. The scripted pattern is
+ * one member of it. Sizing rules are judged against the whole class, so a
+ * defense tuned to beat only the exact script does not get full marks.
+ */
+export interface AttackClass {
+  name: string;
+  /** Distinct aggressor rows an attacker in this class may use. */
+  rows: number;
+}
+
 export interface DefendLevel extends LevelBase {
   kind: 'defend';
   /** The scripted attacker's looped pattern. */
   attackPattern: number[];
+  attackClass: AttackClass;
   allowedDefenses: DefenseId[];
   startDefense: DefenseSpec;
-  /** Overhead percentage for full marks. */
+  /** Overhead percentage for full marks: the best sound defense, rounded up. */
   par: number;
   /** A known good defense: zero flips with overhead at or below par. */
   reference: DefenseSpec;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation, resolveConfig } from '../sim';
-import { ATTACK_LEVELS, DEFEND_LEVELS, type AttackLevel } from './index';
+import { ATTACK_LEVELS, DEFEND_LEVELS, evaluateDefense, type AttackLevel } from './index';
 
 function runAttack(level: AttackLevel, pattern: number[]) {
   const sim = new Simulation(level.sim, level.defense);
@@ -74,11 +74,12 @@ describe('pairWindow', () => {
 
 describe('defender levels', () => {
   for (const level of DEFEND_LEVELS) {
-    it(`${level.id}: the reference defense holds with overhead at or below par`, () => {
-      const sim = new Simulation(level.sim, level.reference);
-      sim.runPattern(level.attackPattern, level.tickBudget);
-      expect(sim.stats.flips).toBe(0);
-      expect(sim.stats.overheadPct).toBeLessThanOrEqual(level.par);
+    it(`${level.id}: the reference defense holds, is soundly sized, and earns 3 stars`, () => {
+      const v = evaluateDefense(level, level.reference);
+      expect(v.held).toBe(true);
+      expect(v.sizing.sound).toBe(true);
+      expect(v.overheadPct).toBeLessThanOrEqual(level.par);
+      expect(v.stars).toBe(3);
     });
 
     it(`${level.id}: the attack succeeds without a defense`, () => {
@@ -89,9 +90,7 @@ describe('defender levels', () => {
 
     for (const spec of level.failing) {
       it(`${level.id}: ${JSON.stringify(spec)} lets a bit flip`, () => {
-        const sim = new Simulation(level.sim, spec);
-        sim.runPattern(level.attackPattern, level.tickBudget);
-        expect(sim.stats.flips).toBeGreaterThan(0);
+        expect(evaluateDefense(level, spec).held).toBe(false);
       });
     }
   }

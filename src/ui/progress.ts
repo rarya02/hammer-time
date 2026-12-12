@@ -45,12 +45,6 @@ export function saveProgress(progress: Progress, storage: StorageLike | null = d
   }
 }
 
-export function starsFor(overheadPct: number, par: number): number {
-  if (overheadPct <= par) return 3;
-  if (overheadPct <= par * 2) return 2;
-  return 1;
-}
-
 /** Merge a new result into progress, keeping the best values. */
 export function recordResult(progress: Progress, id: string, update: LevelProgress): Progress {
   const prev = progress[id] ?? { completed: false };
