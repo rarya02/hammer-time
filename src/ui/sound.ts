@@ -3,14 +3,28 @@
  *
  * Browsers only allow audio after a user gesture, so nothing is created
  * until unlockAudio() runs from the first pointer or key event. Every call
- * is safe when audio is missing, blocked or muted.
+ * is safe when audio is missing, blocked or muted: sound is decoration and
+ * must never break play.
  */
 
 let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+let analyser: AnalyserNode | null = null;
+let noise: AudioBuffer | null = null;
 let muted = false;
+let ambient: { gain: GainNode; stop: () => void } | null = null;
+let ambientWanted = false;
+let lastHit = 0;
 
-function context(): AudioContext | null {
-  return ctx && ctx.state === 'running' && !muted ? ctx : null;
+interface Out {
+  ac: AudioContext;
+  dest: AudioNode;
+  t: number;
+}
+
+function out(): Out | null {
+  if (!ctx || !master || ctx.state !== 'running' || muted) return null;
+  return { ac: ctx, dest: master, t: ctx.currentTime };
 }
 
 /** Call from a user gesture. Creates or resumes the audio context. */
@@ -21,8 +35,24 @@ export function unlockAudio(): void {
         window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return;
       ctx = new Ctor();
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : 0.9;
+      // A limiter keeps fast hammering from clipping.
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -10;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.12;
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      master.connect(limiter).connect(analyser).connect(ctx.destination);
+      const len = ctx.sampleRate;
+      noise = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (ctx.state === 'suspended') void ctx.resume().then(() => ambientWanted && startAmbient());
+    else if (ambientWanted) startAmbient();
   } catch {
     ctx = null;
   }
@@ -30,29 +60,261 @@ export function unlockAudio(): void {
 
 export function setMuted(value: boolean): void {
   muted = value;
+  try {
+    if (ctx && master) master.gain.setTargetAtTime(value ? 0 : 0.9, ctx.currentTime, 0.02);
+  } catch {
+    // ignore
+  }
 }
 
 export function isMuted(): boolean {
   return muted;
 }
 
-/** A short interface blip: menu confirm, tutorial step, sound switched on. */
-export function playBlip(frequency = 660, seconds = 0.07): void {
-  const ac = context();
-  if (!ac) return;
+/** Peak of the current output, 0 to 1. Used to check in a browser that sound is really produced. */
+export function audioLevel(): number {
+  if (!analyser) return 0;
+  const buf = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(buf);
+  let peak = 0;
+  for (const v of buf) peak = Math.max(peak, Math.abs(v));
+  return peak;
+}
+
+function safe(fn: (o: Out) => void): void {
+  const o = out();
+  if (!o) return;
   try {
-    const t = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(frequency, t);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.05, t + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-    osc.connect(gain).connect(ac.destination);
-    osc.start(t);
-    osc.stop(t + seconds + 0.02);
+    fn(o);
   } catch {
-    // Audio is decoration. Never let it break play.
+    // ignore
+  }
+}
+
+/** One oscillator with a pitch glide and a percussive envelope. */
+function tone(
+  o: Out,
+  type: OscillatorType,
+  f0: number,
+  f1: number,
+  dur: number,
+  gain: number,
+  delay = 0,
+  attack = 0.004,
+): void {
+  const t = o.t + delay;
+  const osc = o.ac.createOscillator();
+  const g = o.ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(f0, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g).connect(o.dest);
+  osc.start(t);
+  osc.stop(t + dur + 0.03);
+}
+
+/** A burst of filtered noise. */
+function hiss(
+  o: Out,
+  filter: BiquadFilterType,
+  f0: number,
+  f1: number,
+  dur: number,
+  gain: number,
+  delay = 0,
+  q = 0.8,
+): void {
+  if (!noise) return;
+  const t = o.t + delay;
+  const src = o.ac.createBufferSource();
+  src.buffer = noise;
+  src.loop = true;
+  const biq = o.ac.createBiquadFilter();
+  biq.type = filter;
+  biq.Q.value = q;
+  biq.frequency.setValueAtTime(f0, t);
+  biq.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  const g = o.ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(biq).connect(g).connect(o.dest);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + dur + 0.03);
+}
+
+/** A short interface blip: tutorial steps, sound switched on. */
+export function playBlip(frequency = 660, seconds = 0.07): void {
+  safe((o) => tone(o, 'square', frequency, frequency, seconds, 0.04));
+}
+
+export const sfx = {
+  /**
+   * One hammer strike. `drain` is how far the lock bit has drained (0 full,
+   * 1 at the flip line): the pitch climbs with it. Strikes closer together
+   * than the ear can separate get quieter, so high speed blends into a buzz.
+   */
+  hit(drain: number): void {
+    safe((o) => {
+      const now = o.t;
+      const gap = now - lastHit;
+      lastHit = now;
+      const d = Math.max(0, Math.min(1, drain));
+      const vol = gap < 0.03 ? 0.09 : gap < 0.07 ? 0.16 : 0.26;
+      const f = 96 + 300 * d * d + 120 * d;
+      tone(o, 'triangle', f * 1.9, f, 0.07, vol);
+      tone(o, 'sine', f * 0.5, f * 0.36, 0.09, vol * 0.9);
+      hiss(o, 'bandpass', 1800 + 3200 * d, 900, 0.03, vol * 0.5, 0, 2);
+    });
+  },
+  /** Charge leaking out of the neighbors: a few dry crackles. */
+  leak(amount = 1): void {
+    safe((o) => {
+      const n = 2 + Math.round(Math.random() * 2);
+      for (let i = 0; i < n; i++) hiss(o, 'highpass', 5200 + Math.random() * 3000, 4000, 0.012, 0.035 * amount, 0.01 + Math.random() * 0.07, 3);
+    });
+  },
+  /** The refresh sweeping the chip and topping every cell back up. */
+  refresh(): void {
+    safe((o) => {
+      hiss(o, 'bandpass', 260, 3400, 0.42, 0.5, 0, 1.4);
+      tone(o, 'sine', 520, 1040, 0.36, 0.12, 0.02, 0.08);
+    });
+  },
+  /** The lock bit gives way. */
+  flip(): void {
+    safe((o) => {
+      hiss(o, 'highpass', 1400, 600, 0.22, 0.45);
+      tone(o, 'sawtooth', 1500, 70, 0.26, 0.2);
+      tone(o, 'sine', 120, 38, 0.4, 0.5);
+      hiss(o, 'highpass', 6000, 3000, 0.5, 0.08, 0.08, 2);
+    });
+  },
+  /** The vault opening after the flip: a rising run over a low rumble. */
+  vault(): void {
+    safe((o) => {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        tone(o, 'triangle', f, f, 0.5, 0.18, 0.1 + i * 0.085, 0.01);
+        tone(o, 'sine', f * 2, f * 2, 0.3, 0.055, 0.1 + i * 0.085, 0.01);
+      });
+      hiss(o, 'lowpass', 180, 90, 0.9, 0.3, 0.05);
+    });
+  },
+  /** A rubber stamp hitting paper. */
+  stamp(): void {
+    safe((o) => {
+      tone(o, 'sine', 110, 42, 0.2, 0.9);
+      hiss(o, 'lowpass', 900, 200, 0.07, 0.5);
+      hiss(o, 'bandpass', 2600, 1800, 0.03, 0.12, 0.005, 2);
+    });
+  },
+  /** A star landing. Each one a step higher. */
+  star(index: number): void {
+    safe((o) => {
+      const f = [880, 1108.7, 1318.5][Math.max(0, Math.min(2, index))];
+      tone(o, 'triangle', f, f, 0.5, 0.22, 0, 0.003);
+      tone(o, 'sine', f * 2.01, f * 2.01, 0.3, 0.07, 0, 0.003);
+      hiss(o, 'highpass', 7000, 5000, 0.04, 0.05);
+    });
+  },
+  /** The run ended with the vault still shut. */
+  fail(): void {
+    safe((o) => {
+      tone(o, 'triangle', 196, 185, 0.28, 0.24);
+      tone(o, 'triangle', 146.8, 130, 0.5, 0.27, 0.22);
+    });
+  },
+  /** The chip dropping into its socket. */
+  seat(): void {
+    safe((o) => {
+      tone(o, 'sine', 150, 60, 0.14, 0.6);
+      hiss(o, 'lowpass', 1200, 300, 0.05, 0.4);
+      hiss(o, 'bandpass', 3200, 2400, 0.02, 0.15, 0.09, 3);
+    });
+  },
+  /** An instrument powering on: a relay click and a short rising hum. */
+  power(step = 0): void {
+    safe((o) => {
+      hiss(o, 'bandpass', 2400, 1600, 0.015, 0.3, 0, 4);
+      tone(o, 'sine', 55 + step * 12, 110 + step * 24, 0.35, 0.16, 0.01, 0.1);
+    });
+  },
+  /** A button on the deck. */
+  click(): void {
+    safe((o) => {
+      hiss(o, 'bandpass', 1900, 1200, 0.02, 0.22, 0, 3);
+      tone(o, 'sine', 180, 120, 0.04, 0.12);
+    });
+  },
+  /** One character on the handler's paper tape. */
+  key(): void {
+    safe((o) => hiss(o, 'bandpass', 3400 + Math.random() * 600, 2600, 0.012, 0.03, 0, 5));
+  },
+};
+
+/** A quiet bench hum under everything: mains, a fan, the tubes. */
+export function startAmbient(): void {
+  ambientWanted = true;
+  if (ambient || !ctx || !master || !noise || ctx.state !== 'running') return;
+  try {
+    const ac = ctx;
+    const gain = ac.createGain();
+    gain.gain.value = 0.0001;
+    gain.gain.exponentialRampToValueAtTime(1, ac.currentTime + 1.5);
+    const a = ac.createOscillator();
+    a.frequency.value = 50;
+    const b = ac.createOscillator();
+    b.frequency.value = 100.4;
+    const ga = ac.createGain();
+    ga.gain.value = 0.016;
+    const gb = ac.createGain();
+    gb.gain.value = 0.006;
+    const fan = ac.createBufferSource();
+    fan.buffer = noise;
+    fan.loop = true;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 420;
+    const gf = ac.createGain();
+    gf.gain.value = 0.012;
+    // A slow wobble, so the hum breathes instead of droning.
+    const lfo = ac.createOscillator();
+    lfo.frequency.value = 0.13;
+    const gl = ac.createGain();
+    gl.gain.value = 0.004;
+    lfo.connect(gl).connect(gf.gain);
+    a.connect(ga).connect(gain);
+    b.connect(gb).connect(gain);
+    fan.connect(lp).connect(gf).connect(gain);
+    gain.connect(master);
+    a.start();
+    b.start();
+    fan.start();
+    lfo.start();
+    ambient = {
+      gain,
+      stop: () => {
+        for (const n of [a, b, fan, lfo]) n.stop();
+        gain.disconnect();
+      },
+    };
+  } catch {
+    ambient = null;
+  }
+}
+
+export function stopAmbient(): void {
+  ambientWanted = false;
+  const amb = ambient;
+  ambient = null;
+  if (!amb || !ctx) return;
+  try {
+    amb.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2);
+    window.setTimeout(amb.stop, 900);
+  } catch {
+    // ignore
   }
 }
