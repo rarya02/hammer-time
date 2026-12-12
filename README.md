@@ -18,7 +18,13 @@ Keyboard: `Tab` to a row, `Enter` to add it, `Up`/`Down` to move between rows, `
 | --- | --- |
 | Attack | First Hammer, Sandwich, Faster Refresh, Lucky Streak (PARA), Table Flood (TRR), Half-Double, The Wall (Graphene) |
 | Defend | Hold the Line, Flood Warning, Blast Radius. Pick and tune a defense; zero flips at the lowest overhead wins. |
-| Sandbox | Every parameter exposed. |
+| Sandbox | Every parameter exposed, plus presets for single-sided, double-sided, many-sided and Half-Double. |
+
+### Defender scoring
+
+- A defense must let no bit flip for the whole run. PARA is random, so it is run on 20 seeds and only counts as held if it holds on all of them. Its overhead is the average.
+- Stars compare overhead to par, which is the cheapest correctly sized defense rounded up: 3 stars at or under par, 2 stars up to twice par, 1 star above that.
+- A defense that holds against the scripted attacker but is undersized for the level's attack class is capped at 2 stars. TRR needs at least as many entries as an attacker in the class can use (2 for double-sided, 5 for many-sided). Graphene needs `counters + 1 > W / T`, and radius 2 when rows two away also leak.
 
 ## Run locally
 
@@ -54,7 +60,9 @@ The simulation core in `src/sim` is plain TypeScript with no React. It is determ
 ### What the tests prove
 
 - Every attack level is solvable: a test runs a known winning pattern and checks that the target flips within the budget. The obvious wrong patterns are checked to fail.
-- Every defender level has a reference defense with zero flips at or under par, plus defenses that must fail.
+- Every defender level has a correctly sized reference defense that holds and earns 3 stars, plus defenses that must fail. Par equals the cheapest correctly sized defense, rounded up. Undersized defenses that happen to hold are capped at 2 stars, and a PARA setting that survives only the level's own seed counts as a breach.
+- Each sandbox preset shows its effect: single-sided and double-sided flips, a flooded TRR table for many-sided, and TRR induced flips for Half-Double. Each preset also has a contrast case that must not flip.
+- Leaving a level and coming back from the menu starts a clean run. Saved progress (cleared levels, best scores, failed runs) persists on purpose.
 - The Wall cannot be beaten. `grapheneGuarantee` computes an upper bound on any cell's charge loss under four checked assumptions: enough counters (`counters + 1 > W / T`), a radius that covers distance-2 disturbance, counters reset in step with the refresh window, and refresh side effects plus `d2` included in the bound. The bound is below the weakest cell's threshold. On top of that, the tests run every 1- and 2-row pattern and 2,400 random patterns, and check that no observed loss exceeds the bound.
 
 ## How real is this?
