@@ -44,8 +44,6 @@ export interface Brief {
   fail: string[];
 }
 
-const SHRUG = ['The vault held. It happens. Less often to me.'];
-
 export const BRIEFS: Record<string, Brief> = {
   'first-hammer': {
     pre: [
@@ -63,7 +61,7 @@ export const BRIEFS: Record<string, Brief> = {
       'It has two neighbors. I am just saying.',
     ],
     win: ['Both sides, half the time. Write that down.'],
-    fail: SHRUG,
+    fail: ['Close. Then the refresh wiped your work. It will do that every time.'],
   },
   'faster-refresh': {
     pre: [
@@ -71,7 +69,7 @@ export const BRIEFS: Record<string, Brief> = {
       'Your window is 32 ticks now. Waste none of them.',
     ],
     win: ['Twice the refresh, same result. They paid for that fix.'],
-    fail: SHRUG,
+    fail: ['Thirty-two ticks is not long. Stop wasting them.'],
   },
   'lucky-streak': {
     pre: [
@@ -79,7 +77,7 @@ export const BRIEFS: Record<string, Brief> = {
       'Coins have bad days. Be there for one.',
     ],
     win: ['Eight percent. Somebody did that math on a napkin.'],
-    fail: SHRUG,
+    fail: ['The coin won that round. It does not have to win the next.'],
   },
   'table-flood': {
     pre: [
@@ -88,7 +86,7 @@ export const BRIEFS: Record<string, Brief> = {
       'Be a crowd.',
     ],
     win: ['It was watching the wrong two rows the whole time.'],
-    fail: SHRUG,
+    fail: ['It counted you. Both of you.'],
   },
   'half-double': {
     pre: [
@@ -97,7 +95,7 @@ export const BRIEFS: Record<string, Brief> = {
       'Get its attention.',
     ],
     win: ['The defense did the hammering for you. Send them an invoice.'],
-    fail: SHRUG,
+    fail: ['Wrong rows, or the right rows with too much company.'],
   },
   'the-wall': {
     pre: [
@@ -126,7 +124,7 @@ export const BRIEFS: Record<string, Brief> = {
       'Five rows in the loop. Count them before you size anything.',
     ],
     win: ['Five rows in, nothing out. Good.'],
-    fail: ['That was the vault. Tighten it up.'],
+    fail: ['Flooded. Count the rows again.'],
   },
   'blast-radius': {
     pre: [
@@ -135,13 +133,33 @@ export const BRIEFS: Record<string, Brief> = {
       'Guarding the door will not be enough.',
     ],
     win: ['Wide enough to matter, cheap enough to ship.'],
-    fail: ['That was the vault. Tighten it up.'],
+    fail: ['You guarded the wrong rows.'],
   },
 };
 
 export function briefFor(levelId: string): Brief {
-  return BRIEFS[levelId] ?? { pre: [], win: [], fail: SHRUG };
+  return BRIEFS[levelId] ?? { pre: [], win: [], fail: [] };
 }
+
+/** The sandbox has no contract. The handler says so once. */
+export const SANDBOX_BRIEF = ['Test socket. Nothing here counts.', 'Change anything. Break whatever you like.'];
+
+/**
+ * The first of three hints: a nudge that points without telling. The second
+ * is the level's own hint, and the third loads a working answer.
+ */
+export const NUDGES: Record<string, string> = {
+  'first-hammer': 'The lock bit is in row 6. Look at what is right next to row 6.',
+  sandwich: 'One neighbor is not enough before the refresh. Row 6 has two.',
+  'faster-refresh': 'You have 32 ticks a window. A strike that is not next to row 6 is wasted.',
+  'lucky-streak': 'You cannot stop the coin. Use the tightest pattern you know and let it run.',
+  'table-flood': 'Watch the table. Your two rows sit in it until they reach 8.',
+  'half-double': 'You cannot reach row 5 or row 7. Something else on this chip can.',
+  'the-wall': 'Try your best trick from each earlier contract and watch the counters.',
+  'hold-the-line': 'Start with something that watches rows. Then make it cheaper.',
+  'flood-warning': "Count the rows in the attacker's loop. Compare that with your table.",
+  'blast-radius': 'Look at which row is flipping, and which rows your defense refreshes.',
+};
 
 /** What the player has to do to leave a tutorial step. */
 export type TutorialAction = 'next' | 'add-row' | 'run' | 'watch' | 'finish';

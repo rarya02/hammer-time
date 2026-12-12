@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
-import { BRIEFS, CHIPS, TUTORIAL_ROW, TUTORIAL_STEPS, VENDOR } from './story';
+import { MECHANICS } from './mechanics';
+import { BRIEFS, CHIPS, NUDGES, SANDBOX_BRIEF, TUTORIAL_ROW, TUTORIAL_STEPS, VENDOR } from './story';
 
 const LEVELS = [...ATTACK_LEVELS, ...DEFEND_LEVELS];
 
@@ -12,6 +13,8 @@ function allText(): string[] {
   for (const b of Object.values(BRIEFS)) lines.push(...b.pre, ...b.win, ...b.fail);
   for (const s of TUTORIAL_STEPS) lines.push(s.title, s.body);
   for (const c of Object.values(CHIPS)) lines.push(c.code, c.name);
+  lines.push(...Object.values(NUDGES), ...SANDBOX_BRIEF);
+  for (const m of MECHANICS) lines.push(m.title, m.line, m.more);
   return lines;
 }
 
@@ -41,6 +44,12 @@ describe('story', () => {
       expect(b.fail.length, l.id).toBeGreaterThanOrEqual(1);
       for (const line of [...b.pre, ...b.win, ...b.fail]) expect(line.length, line).toBeLessThanOrEqual(90);
     }
+  });
+
+  it('gives every level a nudge, and never repeats a handler line', () => {
+    for (const l of LEVELS) expect(NUDGES[l.id], l.id).toBeDefined();
+    const spoken = Object.values(BRIEFS).flatMap((b) => [...b.pre, ...b.win, ...b.fail]);
+    expect(new Set(spoken).size).toBe(spoken.length);
   });
 
   it('uses no em or en dashes', () => {
