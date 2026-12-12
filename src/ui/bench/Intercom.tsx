@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HANDLER } from '../../game/story';
 import { prefersReducedMotion } from '../motion';
 import { sfx } from '../sound';
@@ -13,6 +13,8 @@ interface Props {
   mood: Mood;
   /** False until the unit has powered on. */
   on?: boolean;
+  /** Buttons on the unit: asking for a hint. */
+  actions?: ReactNode;
 }
 
 const MS_PER_CHAR = 24;
@@ -26,7 +28,7 @@ const HIDDEN = { visibility: 'hidden' } as const;
  *
  * Screen readers get every line at once and never the half printed version.
  */
-export function Intercom({ lines, reaction = [], mood, on = true }: Props) {
+export function Intercom({ lines, reaction = [], mood, on = true, actions }: Props) {
   const all = [...lines, ...reaction];
   const key = all.join('\n');
   const preKey = lines.join('\n');
@@ -83,6 +85,7 @@ export function Intercom({ lines, reaction = [], mood, on = true }: Props) {
             Skip
           </button>
         )}
+        {actions}
       </div>
       <div className="visually-hidden">
         {all.map((line, i) => (

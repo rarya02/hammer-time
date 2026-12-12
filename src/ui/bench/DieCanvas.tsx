@@ -7,6 +7,8 @@ interface Props {
   controller: GameController;
   /** Rows the player may add. Each gets a key in the gutter. */
   addableRows?: readonly number[];
+  /** Rows a scripted attacker strikes. Marked in the gutter, not clickable. */
+  scriptedRows?: readonly number[];
   onRowPick?: (row: number) => void;
   /** Hide the row gutter: used for the attract mode behind the title. */
   bare?: boolean;
@@ -30,7 +32,10 @@ function benchChrome(wrap: HTMLElement): number {
   const h = (sel: string) => bench.querySelector<HTMLElement>(sel)?.offsetHeight ?? 0;
   const style = getComputedStyle(bench);
   const pads = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.rowGap || '0') * 2;
-  return h('.bench-top') + (board.offsetHeight - wrap.offsetHeight) + h('.deck') + pads + 20;
+  // Strips of paper across the bench (a callout, the pointer to the tutorial) take room too.
+  let notes = 0;
+  for (const n of bench.querySelectorAll<HTMLElement>('.note-strip')) notes += n.offsetHeight + parseFloat(style.rowGap || '0');
+  return h('.bench-top') + (board.offsetHeight - wrap.offsetHeight) + h('.deck') + pads + notes + 20;
 }
 
 const pad2 = (n: number) => n.toString().padStart(2, '0');
@@ -45,7 +50,7 @@ function LockGlyph() {
 }
 
 /** The bare die on a canvas, with a gutter of row keys beside it. Drives the controller every frame. */
-export function DieCanvas({ controller, addableRows = [], onRowPick, bare = false, backdrop = false, shakeRef, fxRef }: Props) {
+export function DieCanvas({ controller, addableRows = [], scriptedRows = [], onRowPick, bare = false, backdrop = false, shakeRef, fxRef }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hoverRef = useRef<number | null>(null);
@@ -184,11 +189,16 @@ export function DieCanvas({ controller, addableRows = [], onRowPick, bare = fals
                 </div>
               );
             }
+            const isScripted = scriptedRows.includes(r);
+            const role = isScripted ? 'Attacker, scripted' : isTarget ? 'Target' : 'Victim, locked';
             return (
-              <div key={r} className={`row-slot ${isTarget ? 'locked' : ''}`} data-row-label={r}>
-                <span className="visually-hidden">{`Row ${r}, ${isTarget ? 'Target' : 'Victim, locked'}.`}</span>
-                {isTarget && <LockGlyph />}
-                <span aria-hidden="true">{pad2(r)}</span>
+              <div key={r} className={`row-slot ${isTarget ? 'locked' : ''} ${isScripted ? 'scripted' : ''}`} data-row-label={r}>
+                <span className="visually-hidden">{`Row ${r}, ${role}.`}</span>
+                {isTarget && !isScripted && <LockGlyph />}
+                <span aria-hidden="true">
+                  {isScripted && 'A'}
+                  {pad2(r)}
+                </span>
               </div>
             );
           })}

@@ -1,4 +1,5 @@
 import type { GameController } from '../controller';
+import { useGame } from '../game';
 import { sfx } from '../sound';
 
 const SPEEDS = [1, 2, 4, 8, 12, 20, 32, 60, 120, 240];
@@ -7,18 +8,21 @@ interface Props {
   controller: GameController;
   /** Run and Reset only, while the tutorial is teaching. */
   minimal?: boolean;
-  muted: boolean;
-  onToggleSound: () => void;
 }
 
 const pad2 = (n: number) => n.toString().padStart(2, '0');
 
 /** The control deck at the front of the bench: the pattern, Run, and the smaller keys. */
-export function Deck({ controller: c, minimal = false, muted, onToggleSound }: Props) {
+export function Deck({ controller: c, minimal = false }: Props) {
+  const game = useGame();
+  const muted = game.settings.muted;
+  const locked = c.patternLocked;
   const speedIndex = Math.max(0, SPEEDS.findIndex((s) => s >= c.speed));
   const started = c.running || c.sim.currentTick > 0;
   const active = started && c.pattern.length ? (c.cursor - 1 + c.pattern.length) % c.pattern.length : -1;
-  const empty = Array.from({ length: Math.max(0, c.maxPatternLength - c.pattern.length) });
+  // Short patterns show every free slot. Long ones (the sandbox) show the next one only.
+  const free = Math.max(0, c.maxPatternLength - c.pattern.length);
+  const empty = Array.from({ length: locked ? 0 : c.maxPatternLength <= 6 ? free : Math.min(1, free) });
   const runLabel = c.running ? 'Pause' : c.sim.currentTick > 0 && !c.finished ? 'Resume' : 'Run';
 
   return (
@@ -27,23 +31,27 @@ export function Deck({ controller: c, minimal = false, muted, onToggleSound }: P
       <span className="screw tr" aria-hidden="true" />
 
       <section className="deck-pattern" aria-label="Access pattern">
-        <h3 className="engrave">Your pattern</h3>
+        <h3 className="engrave">{locked ? 'Attacker pattern (scripted)' : 'Your pattern'}</h3>
         <ol className="jacks chips">
           {c.pattern.map((row, i) => (
             <li key={`${i}-${row}`} className={`chip ${i === active ? 'active' : ''}`}>
-              <button
-                type="button"
-                className="jack lit"
-                data-space-shortcut
-                onClick={() => {
-                  sfx.click();
-                  c.removeAt(i);
-                }}
-                aria-label={`Step ${i + 1}: row ${row}. Remove.`}
-                title="Remove"
-              >
-                {pad2(row)}
-              </button>
+              {locked ? (
+                <span className="jack lit fixed">{pad2(row)}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="jack lit"
+                  data-space-shortcut
+                  onClick={() => {
+                    sfx.click();
+                    c.removeAt(i);
+                  }}
+                  aria-label={`Step ${i + 1}: row ${row}. Remove.`}
+                  title="Remove"
+                >
+                  {pad2(row)}
+                </button>
+              )}
             </li>
           ))}
           {empty.map((_, i) => (
@@ -59,7 +67,7 @@ export function Deck({ controller: c, minimal = false, muted, onToggleSound }: P
             </span>
           </li>
         </ol>
-        {c.pattern.length === 0 && <p className="deck-hint">Click an attacker row (marked +) to add it to the loop.</p>}
+        {c.pattern.length === 0 && !locked && <p className="deck-hint">Click an attacker row (marked +) to add it to the loop.</p>}
       </section>
 
       <div className="deck-keys">
@@ -115,7 +123,7 @@ export function Deck({ controller: c, minimal = false, muted, onToggleSound }: P
             <output>{SPEEDS[speedIndex]}/s</output>
           </label>
         )}
-        <button type="button" className="toggle" role="switch" aria-checked={!muted} onClick={onToggleSound}>
+        <button type="button" className="toggle" role="switch" aria-checked={!muted} onClick={game.toggleSound}>
           <span className="engrave">Sound</span>
           <span className="toggle-track" aria-hidden="true">
             <i />
