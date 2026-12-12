@@ -39,6 +39,13 @@ export class GameController {
   announcement = '';
   /** Tick of the most recent workload activation per row, for the pattern bar. */
   lastActivatedRow: number | null = null;
+  /**
+   * The lock bit's remaining charge margin after every tick of this run
+   * (1 untouched, 0 at the flip). Index 0 is before the first tick. Kept so
+   * the oscilloscope can draw the whole run, including the refreshes that
+   * wiped out progress.
+   */
+  trace: number[] = [1];
 
   private factory: () => Simulation;
   private opts: ControllerOptions;
@@ -48,6 +55,7 @@ export class GameController {
   private lastNotify = 0;
   private dirty = false;
   private outcomeListeners = new Set<(o: Outcome) => void>();
+  private tickListeners = new Set<(events: readonly SimEvent[], quiet: boolean) => void>();
 
   constructor(factory: () => Simulation, opts: ControllerOptions) {
     this.factory = factory;
@@ -89,6 +97,21 @@ export class GameController {
     return () => this.outcomeListeners.delete(fn);
   }
 
+  /** Hear the sim events of every tick. `quiet` ticks come from Skip to end and should not animate. */
+  onTickEvents(fn: (events: readonly SimEvent[], quiet: boolean) => void): () => void {
+    this.tickListeners.add(fn);
+    return () => this.tickListeners.delete(fn);
+  }
+
+  /** Share of the lock bit's charge margin that is left: 1 untouched, 0 once it has flipped. */
+  lockFraction(): number {
+    const target = this.opts.target;
+    if (!target) return 1;
+    const cell = this.sim.cell(target.row, target.col);
+    if (cell.flipped) return 0;
+    return Math.max(0, Math.min(1, 1 - (1 - cell.charge) / cell.threshold));
+  }
+
   private notify(): void {
     this.version++;
     this.dirty = false;
@@ -113,6 +136,7 @@ export class GameController {
     this.running = false;
     this.outcome = 'none';
     this.lastActivatedRow = null;
+    this.trace = [1];
     this.announcement = 'Reset.';
     this.notify();
   }
@@ -221,6 +245,8 @@ export class GameController {
     this.lastActivatedRow = row;
     const events = this.sim.step(row);
     if (!quiet) this.effects.ingest(events, now);
+    this.trace.push(this.lockFraction());
+    for (const fn of this.tickListeners) fn(events, quiet);
     this.dirty = true;
     this.handleEvents(events, now);
   }
