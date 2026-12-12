@@ -1,24 +1,37 @@
 # Hammer Time
 
-Hammer Time is a browser puzzle game about Rowhammer, the DRAM bug where reading one row of memory over and over makes the bits in the rows next to it leak and flip. You build access patterns that flip a bit you are not allowed to touch, then fight past real defenses: faster refresh, PARA, TRR and Half-Double. Finally you meet Graphene, which cannot be beaten, and switch sides to defend memory at the lowest cost. It takes about a minute to learn and runs entirely in your browser.
+Hammer Time is a browser puzzle game about Rowhammer, the DRAM bug where reading one row of memory over and over makes the bits in the rows next to it leak and flip. You play a red team operator on contract to break the chips of a fictional memory vendor, Corvane Memory Systems. Each contract is one chip generation with one more defense: faster refresh, PARA, TRR, and the Half-Double trick that turns TRR against itself. The last chip, with Graphene inside, cannot be broken, and Corvane hires you to design the next one. It takes about a minute to learn and runs entirely in your browser.
 
-> **Gameplay GIF:** coming soon. Save the recording as `docs/gameplay.gif` and replace this line with `![Hammer Time gameplay](docs/gameplay.gif)`.
+![Contract 1: the chip drops into the socket, row 05 is hammered, the lock bit flips and the contract is stamped BREACHED](docs/gameplay.gif)
 
 **Live demo coming soon.** In the meantime, run it locally (see below).
 
 ## How to play
 
-1. Click attacker rows (marked **A**) to build a looped access pattern.
-2. Press **Run**. Every activation drains charge from the rows next to it.
-3. Flip the bracketed target bit before the regular refresh restores it.
+Every contract is played on a test bench. The chip sits in a socket with its lid off, so you can see the cells: each one is a well, and its charge is how full the well is.
 
-Keyboard: `Tab` to a row, `Enter` to add it, `Up`/`Down` to move between rows, `Space` to run or pause, `S` to step, `R` to reset, `F` to skip to the end, `H` for the hint, `Backspace` to remove the last step.
+1. Pick a row marked **+** to add it to your pattern. Your pattern loops, one strike per tick.
+2. Press **Run**. Every strike leaks charge out of the rows next to it.
+3. Flip the **lock bit** before the refresh tops it back up. It is the pale well in brackets, and it gives way when its level reaches the red line. The oscilloscope draws its charge against that line for the whole run.
+
+The first contract is a guided tutorial that takes under a minute. The handler, PARITY, briefs you on a paper tape and will give up to three hints per contract if you ask.
+
+Keyboard: `Tab` to a row, `Enter` to add it, `Up`/`Down` to move between rows, `Space` to run or pause, `S` to step, `R` to reset, `F` to skip to the end, `H` for a hint, `M` for the Field Manual, `Backspace` to remove the last step.
 
 | Mode | Levels |
 | --- | --- |
-| Attack | First Hammer, Sandwich, Faster Refresh, Lucky Streak (PARA), Table Flood (TRR), Half-Double, The Wall (Graphene) |
-| Defend | Hold the Line, Flood Warning, Blast Radius. Pick and tune a defense; zero flips at the lowest overhead wins. |
-| Sandbox | Every parameter exposed, plus presets for single-sided, double-sided, many-sided and Half-Double. |
+| Act 1, attack | First Hammer, Sandwich, Faster Refresh, Lucky Streak (PARA), Table Flood (TRR), Half-Double, The Wall (Graphene) |
+| Act 2, defend | Hold the Line, Flood Warning, Blast Radius. Pick and tune a defense; zero flips at the lowest overhead wins. |
+| Sandbox | Every parameter exposed, plus presets for single-sided, double-sided, many-sided and Half-Double. Opens after contract 3. |
+
+Chips on the campaign map are sealed until the one before is closed. A switch on the map unlocks everything. New mechanics are announced once, in one sentence, and filed in the Field Manual.
+
+### Attack scoring
+
+- One star for flipping the lock bit, one for doing it within par ticks, one for a pattern no longer than par.
+- Par comes from the level's known solution. Par ticks carry 15 percent slack, rounded up, so the same attack written in a different order earns the same stars.
+- On Lucky Streak the tick count is decided by PARA's coin flips, so the second star is not about ticks. It asks whether the pattern was good or lucky: it must flip the bit on all 20 of a fixed set of coin sequences.
+- A failed run says why in plain words and shows the moment it was decided: the lock bit's low point on a plot, and the defense's table as it stood just before it acted.
 
 ### Defender scoring
 
@@ -63,6 +76,8 @@ The simulation core in `src/sim` is plain TypeScript with no React. It is determ
 - Every defender level has a correctly sized reference defense that holds and earns 3 stars, plus defenses that must fail. Par equals the cheapest correctly sized defense, rounded up. Undersized defenses that happen to hold are capped at 2 stars, and a PARA setting that survives only the level's own seed counts as a breach.
 - Each sandbox preset shows its effect: single-sided and double-sided flips, a flooded TRR table for many-sided, and TRR induced flips for Half-Double. Each preset also has a contrast case that must not flip.
 - Leaving a level and coming back from the menu starts a clean run. Saved progress (cleared levels, best scores, failed runs) persists on purpose.
+- Every known solution earns three stars, and so does every rotation, reversal and mirror image of it. On Lucky Streak the rating never looks at the tick count.
+- Every wrong pattern and every failing defense the levels list gets a plain words explanation built from what the simulation did.
 - The Wall cannot be beaten. `grapheneGuarantee` computes an upper bound on any cell's charge loss under four checked assumptions: enough counters (`counters + 1 > W / T`), a radius that covers distance-2 disturbance, counters reset in step with the refresh window, and refresh side effects plus `d2` included in the bound. The bound is below the weakest cell's threshold. On top of that, the tests run every 1- and 2-row pattern and 2,400 random patterns, and check that no observed loss exceeds the bound.
 
 ## How real is this?
@@ -80,10 +95,15 @@ Research the game is based on:
 
 ```
 src/
-  sim/      simulation core: memory, RNG, simulation loop, defenses, Graphene bound
-  levels/   levels as data, plus solvability and Graphene proof tests
-  ui/       React components, canvas renderer, controller, saved progress
+  sim/        simulation core: memory, RNG, simulation loop, defenses, Graphene bound
+  levels/     levels as data, plus solvability and Graphene proof tests
+  game/       the fiction and the rules around the sim: story, stars, mechanics, explanations
+  ui/         app shell, controller, saved progress and settings, synthesized sound
+  ui/bench/   the bench: die renderer, instruments, deck, result sheets, map, Field Manual
+  styles/     design tokens and the bench world
 ```
+
+Sound is synthesized with the Web Audio API; there are no audio files. Fonts are self-hosted from npm packages. Animation, shake and ambient motion are switched off under `prefers-reduced-motion`.
 
 ## License
 
