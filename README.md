@@ -4,7 +4,7 @@ Hammer Time is a browser puzzle game about Rowhammer, the DRAM bug where reading
 
 > **Gameplay GIF:** coming soon. Save the recording as `docs/gameplay.gif` and replace this line with `![Hammer Time gameplay](docs/gameplay.gif)`.
 
-**Play it:** https://rarya02.github.io/hammer-time/
+**Live demo coming soon.** In the meantime, run it locally (see below).
 
 ## How to play
 
@@ -38,7 +38,7 @@ npm run build    # type check and build to dist/
 npm run preview  # serve the production build
 ```
 
-The build uses a relative base (`./`), so `dist/` works from any path. Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`. In the repository settings, set Pages to use GitHub Actions as its source.
+The build uses a relative base (`./`), so `dist/` works from any path. `.github/workflows/deploy.yml` builds, tests and deploys to GitHub Pages. While the repository is private it only runs when triggered manually. When the repository goes public, restore the push trigger (see the comment in the workflow) and set Pages to use GitHub Actions as its source.
 
 ## The simulation model
 
