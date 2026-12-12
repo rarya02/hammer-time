@@ -1,35 +1,102 @@
-import type { AttackLevel } from '../levels';
+import type { AttackLevel, DefendLevel } from '../levels';
+import type { DefenseInternals, DefenseSpec } from '../sim';
 
 const pad2 = (n: number) => n.toString().padStart(2, '0');
+const pctOf = (f: number) => `${Math.round(f * 100)}%`;
+
+/** The moment a run turned against the attacker. Recorded by the game controller. */
+export interface SaveMoment {
+  tick: number;
+  low: number;
+  cause: 'window' | 'extra' | 'defense';
+  struck: number | null;
+  internals: DefenseInternals;
+}
 
 /**
- * Why a run ended with the lock bit still standing, in plain words.
+ * Why a run ended with the lock bit still standing, in plain words, built
+ * from what the sim actually did.
  *
  * @param trace The lock bit's remaining charge margin after each tick
- *   (1 untouched, 0 at the flip), as recorded by the controller.
+ *   (1 untouched, 0 at the flip).
+ * @param save The lowest point from which the bit was filled back up, if any.
  */
-export function explainHeld(level: AttackLevel, pattern: readonly number[], trace: readonly number[], refreshInterval: number): string {
+export function explainHeld(level: AttackLevel, pattern: readonly number[], trace: readonly number[], save: SaveMoment | null): string {
   const lockRow = level.target.row;
   const rows = [...new Set(pattern)];
-  const adjacent = rows.filter((r) => Math.abs(r - lockRow) === 1);
-  if (adjacent.length === 0) {
+  const drained = trace.some((f) => f < 1);
+
+  if (!drained) {
     const nearest = rows.reduce((best, r) => (Math.abs(r - lockRow) < Math.abs(best - lockRow) ? r : best), rows[0]);
     const gap = Math.abs(nearest - lockRow);
-    return `Row ${pad2(nearest)} is ${gap} rows away from the lock bit. A strike only drains the rows right next to it, so row ${pad2(lockRow)} never lost any charge.`;
+    if (gap > 1) {
+      return `Row ${pad2(nearest)} is ${gap} rows away from the lock bit. A strike only drains the rows right next to it, so row ${pad2(lockRow)} never lost any charge.`;
+    }
+    return `Row ${pad2(lockRow)} never lost any charge. Every strike next to it was undone on the same tick.`;
   }
-  // Find the lowest point, and the refresh that undid it.
-  let low = 1;
-  let lowTick = 0;
-  for (let t = 1; t < trace.length; t++) {
-    if (trace[t] < low) {
-      low = trace[t];
-      lowTick = t;
+
+  if (save) {
+    const was = `The lock bit was down to ${pctOf(save.low)} just before tick ${save.tick}.`;
+    const struck = save.struck !== null ? `row ${pad2(save.struck)}` : 'a row';
+    if (save.cause === 'window') {
+      return `${was} Then the regular refresh filled every cell back up, and the next window went the same way.`;
+    }
+    if (save.cause === 'extra') {
+      const n = save.internals.id === 'refreshRate' ? save.internals.multiplier : 2;
+      return `${was} Then an extra refresh filled every cell back up. This chip refreshes ${n} times in every window.`;
+    }
+    switch (save.internals.id) {
+      case 'para':
+        return `${was} Then PARA's coin came up on your strike of ${struck}, and it refreshed the rows on both sides, row ${pad2(lockRow)} included.`;
+      case 'trr':
+        return `${was} Then TRR counted ${struck} for the ${ordinal(save.internals.threshold)} time and refreshed the rows on both sides, row ${pad2(lockRow)} included.`;
+      case 'graphene':
+        return `${was} Then Graphene's count for ${struck} reached ${save.internals.threshold}, and it refreshed every row within ${save.internals.radius} of it.`;
+      default:
+        return `${was} Then the defense refreshed row ${pad2(lockRow)}.`;
     }
   }
-  const refreshTick = (Math.floor(lowTick / refreshInterval) + 1) * refreshInterval;
-  const left = Math.round(low * 100);
-  if (refreshTick < trace.length) {
-    return `The lock bit was down to ${left}% at tick ${lowTick}. Then the refresh at tick ${refreshTick} filled it back up, and the next window went the same way.`;
+
+  let low = 1;
+  for (const f of trace) low = Math.min(low, f);
+  return `The lock bit was down to ${pctOf(low)} when the budget ran out at tick ${trace.length - 1}.`;
+}
+
+function ordinal(n: number): string {
+  const words = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
+  return words[n] ?? `${n}th`;
+}
+
+/**
+ * Why a defense let a bit flip, in plain words.
+ *
+ * @param flipRow The row of the bit that flipped.
+ */
+export function explainBreach(level: DefendLevel, spec: DefenseSpec, flipRow: number, tick: number, internals: DefenseInternals | null): string {
+  const where = `A bit in row ${pad2(flipRow)} flipped on tick ${tick}.`;
+  const attackers = [...new Set(level.attackPattern)];
+  const far = !attackers.some((r) => Math.abs(r - flipRow) === 1);
+  switch (spec.id) {
+    case 'none':
+      return `${where} Nothing was watching, and one refresh window is long enough for this attacker.`;
+    case 'refreshRate':
+      return `${where} Refreshing ${spec.multiplier} ${spec.multiplier === 1 ? 'time' : 'times'} per window still leaves gaps long enough for this attacker.`;
+    case 'para': {
+      const hits = internals?.id === 'para' ? internals.hits : 0;
+      return `${where} PARA's coin came up ${hits} ${hits === 1 ? 'time' : 'times'} before that, but a long enough run of strikes went by without it.`;
+    }
+    case 'trr':
+      if (spec.tableSize < attackers.length) {
+        return `${where} The table holds ${spec.tableSize} ${spec.tableSize === 1 ? 'row' : 'rows'} and the attacker cycles through ${attackers.length}, so every row was pushed out before it reached ${spec.threshold}.`;
+      }
+      if (far) {
+        return `${where} TRR refreshed the rows next to the attacker. The bit that flipped is two rows away, and each of those refreshes is a strike on it.`;
+      }
+      return `${where} TRR waits for ${spec.threshold} strikes on a row before it acts. The bit gave way first.`;
+    case 'graphene':
+      if (far && spec.radius < 2) {
+        return `${where} Graphene refreshed only the rows next to the attacker. The bit that flipped is two rows away, and each of those refreshes is a strike on it.`;
+      }
+      return `${where} Graphene waits for ${spec.threshold} strikes on a row before it acts. The bit gave way first.`;
   }
-  return `The lock bit was down to ${left}% when the budget ran out at tick ${trace.length - 1}.`;
 }

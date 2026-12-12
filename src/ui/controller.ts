@@ -1,6 +1,23 @@
-import { Simulation, type SimEvent } from '../sim';
+import { Simulation, type DefenseInternals, type SimEvent } from '../sim';
 import type { Target } from '../levels';
-import { Effects } from './effects';
+
+/**
+ * The moment a run was decided against the attacker: the lock bit was at its
+ * lowest, and then something filled it back up. Kept so a failed run can show
+ * what the chip looked like then, instead of the wiped state at the end.
+ */
+export interface Save {
+  /** The tick on which the lock bit was restored. */
+  tick: number;
+  /** Charge margin left just before that tick (1 untouched, 0 at the flip). */
+  low: number;
+  /** What restored it: the regular refresh, an extra full refresh, or a targeted refresh by the defense. */
+  cause: 'window' | 'extra' | 'defense';
+  /** The row struck on that tick, which is what a defense reacted to. */
+  struck: number | null;
+  /** The defense as it stood just before that tick. */
+  internals: DefenseInternals;
+}
 
 /** 'breached': the watched bit flipped. 'exhausted': the tick budget ran out first. */
 export type Outcome = 'none' | 'breached' | 'exhausted';
@@ -27,7 +44,6 @@ const NOTIFY_MS = 90;
  */
 export class GameController {
   sim: Simulation;
-  effects: Effects;
   pattern: number[];
   /** Index into pattern of the NEXT row to activate. */
   cursor = 0;
@@ -46,6 +62,10 @@ export class GameController {
    * wiped out progress.
    */
   trace: number[] = [1];
+  /** The decisive moment of this run so far, if the lock bit has been drained and restored. */
+  save: Save | null = null;
+  /** The defense as it stood before the most recent tick: the state that led to a flip. */
+  beforeLastTick: DefenseInternals | null = null;
 
   private factory: () => Simulation;
   private opts: ControllerOptions;
@@ -61,7 +81,6 @@ export class GameController {
     this.factory = factory;
     this.opts = opts;
     this.sim = factory();
-    this.effects = new Effects(this.sim.config.rows);
     this.pattern = opts.lockedPattern ? [...opts.lockedPattern] : [];
   }
 
@@ -129,14 +148,14 @@ export class GameController {
 
   reset(): void {
     this.sim = this.factory();
-    if (this.effects.rows !== this.sim.config.rows) this.effects = new Effects(this.sim.config.rows);
-    else this.effects.clear();
     this.cursor = 0;
     this.acc = 0;
     this.running = false;
     this.outcome = 'none';
     this.lastActivatedRow = null;
     this.trace = [1];
+    this.save = null;
+    this.beforeLastTick = null;
     this.announcement = 'Reset.';
     this.notify();
   }
@@ -225,7 +244,6 @@ export class GameController {
 
   /** Called by the animation loop every frame. */
   frame(dtMs: number, now: number): void {
-    this.effects.decay(dtMs, now);
     if (!this.running) return;
     this.acc += (dtMs / 1000) * this.speed;
     let n = 0;
@@ -238,27 +256,40 @@ export class GameController {
     if (this.dirty && (now - this.lastNotify > NOTIFY_MS || !this.running)) this.notify();
   }
 
-  private tick(now: number, quiet = false): void {
+  private tick(_now: number, quiet = false): void {
     if (this.finished || this.pattern.length === 0) return;
     const row = this.pattern[this.cursor % this.pattern.length];
     this.cursor = (this.cursor + 1) % this.pattern.length;
     this.lastActivatedRow = row;
+    const before = this.lockFraction();
+    const internals = this.sim.defense.inspect();
+    this.beforeLastTick = internals;
     const events = this.sim.step(row);
-    if (!quiet) this.effects.ingest(events, now);
-    this.trace.push(this.lockFraction());
+    const after = this.lockFraction();
+    this.trace.push(after);
+    if (this.opts.target && after > before + 1e-9 && before < 1 && (this.save === null || before < this.save.low - 1e-9)) {
+      // The lock bit was just filled back up. Remember how low it was, and what did it.
+      // The first time it gets that low is the one kept: later windows only repeat it.
+      const t = this.opts.target;
+      const cause = events.some((e) => e.type === 'defenseRefresh' && e.row === t.row)
+        ? 'defense'
+        : events.some((e) => e.type === 'fullRefresh' && e.cause === 'defense')
+          ? 'extra'
+          : 'window';
+      this.save = { tick: this.sim.currentTick, low: before, cause, struck: row, internals };
+    }
     for (const fn of this.tickListeners) fn(events, quiet);
     this.dirty = true;
-    this.handleEvents(events, now);
+    this.handleEvents(events);
   }
 
-  private handleEvents(events: readonly SimEvent[], now: number): void {
+  private handleEvents(events: readonly SimEvent[]): void {
     const target = this.opts.target;
     for (const e of events) {
       if (e.type !== 'flip') continue;
       const hitTarget = target && e.row === target.row && e.col === target.col;
       if (hitTarget || this.opts.stopOnAnyFlip) {
         this.finish('breached');
-        this.effects.flashes.push({ row: e.row, col: e.col, t0: now });
         this.announcement = `${hitTarget ? 'Target bit' : 'Bit'} at row ${e.row}, column ${e.col} flipped on tick ${e.tick}.`;
         return;
       }
