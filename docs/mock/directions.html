@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Three art directions, side by side</title>
+    <style>
+      body { margin: 0; padding: 20px; background: #101010; color: #eee; font: 15px/1.4 system-ui, sans-serif; }
+      .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      figure { margin: 0; }
+      img { display: block; width: 100%; height: auto; border: 1px solid #333; }
+      figcaption { padding: 8px 2px 0; }
+      figcaption b { display: block; font-size: 17px; }
+      a { color: #ffb547; }
+      @media (max-width: 900px) { .row { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="row">
+      <figure><a href="./direction-a-bench.html"><img src="./direction-a-bench.png" alt="Direction A: a chip in a socket on a lamp lit bench, with instruments beside it" /></a><figcaption><b>A. Test bench at night</b>Tactile and physical. Open the mock full size by clicking it.</figcaption></figure>
+      <figure><a href="./direction-b-arcade.html"><img src="./direction-b-arcade.png" alt="Direction B: a neon arcade cabinet with a chunky pixel grid" /></a><figcaption><b>B. Arcade cabinet</b>Loud and playful.</figcaption></figure>
+      <figure><a href="./direction-c-manual.html"><img src="./direction-c-manual.png" alt="Direction C: a printed service manual page with the grid as an ink schematic" /></a><figcaption><b>C. Technical manual</b>Ink on paper, annotated by the handler.</figcaption></figure>
+    </div>
+  </body>
+</html>
