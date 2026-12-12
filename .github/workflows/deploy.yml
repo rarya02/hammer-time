@@ -1,8 +1,11 @@
 name: Deploy to GitHub Pages
 
+# Manual only while the repository is private. When the repository goes
+# public, restore the push trigger so every push to main deploys:
+#
+#   push:
+#     branches: [main]
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
