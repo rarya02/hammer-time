@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mock: tutorial, step 1</title>
+    <link rel="stylesheet" href="./mock.css" />
+  </head>
+  <body>
+    <div class="bench" style="min-height: 100vh">
+      <header class="topbar">
+        <span>&#x25C2; Bench</span>
+        <span><span class="hide-phone">Contract </span><b>01</b> / 07 &nbsp; <b>CV14 TALC</b><span class="hide-phone"> &nbsp; 2014</span></span>
+        <span class="tools"><span>Manual</span><span>Sound<span class="hide-phone"> on</span></span></span>
+      </header>
+
+      <div class="level">
+        <section>
+          <div class="pkg chip">
+            <span class="pkg-notch"></span>
+            <span class="pkg-dot"></span>
+            <div class="silk">
+              <span class="mark">Corvane</span>
+              <span class="code">CV14 TALC</span>
+              <span class="spacer"></span>
+              <span class="hide-phone">512 bit DRAM / 2014</span>
+              <span>Lock charge 100%</span>
+            </div>
+            <div class="die">
+              <div class="gutter" id="gutter"></div>
+              <div class="cells" id="cells"></div>
+              <div class="charge"><b></b></div>
+
+              <!-- Tutorial step 1: the whole die is the subject. -->
+              <div class="spot"></div>
+              <aside class="coach" id="coach" style="left: calc(100% + 44px); top: 236px">
+                <p class="step">
+                  STEP 1 / 6
+                  <span class="pips"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></span>
+                </p>
+                <h2>This is memory.</h2>
+                <p>512 cells. Each one holds a single bit as a tiny charge.</p>
+                <div class="row">
+                  <a href="#">Skip tutorial</a>
+                  <button class="btn primary" type="button">Next <kbd>Enter</kbd></button>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- Under the scrim for now. Each lights up when its step arrives. -->
+          <div class="tray">
+            <h3>Your pattern</h3>
+            <ul class="slots">
+              <li></li>
+              <li></li>
+              <li></li>
+              <li></li>
+            </ul>
+            <button class="btn primary" type="button" style="justify-content: center">Run</button>
+          </div>
+        </section>
+
+        <aside class="crt">
+          <div class="crt-head"><span>Handler / PARITY</span><span>Secure line</span></div>
+          <p><span class="who">&gt;</span> Contract one. Corvane calls the TALC "vault grade".</p>
+          <p><span class="who">&gt;</span> The lock bit lives in row 6. You are not cleared to touch row 6.</p>
+          <p><span class="who">&gt;</span> You are cleared to touch the row next to it. Repeatedly.<span class="cursor"></span></p>
+          <a class="skip" href="#">skip</a>
+        </aside>
+      </div>
+    </div>
+
+    <script>
+      // Mock data only: deterministic bits so the screenshot is stable.
+      let s = 101;
+      const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+      const cells = document.getElementById('cells');
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 32; c++) {
+          const el = document.createElement('i');
+          el.textContent = rnd() < 0.5 ? '0' : '1';
+          if (r === 6 && c === 13) el.className = 'lockbit';
+          cells.appendChild(el);
+        }
+      }
+      const gutter = document.getElementById('gutter');
+      for (let r = 0; r < 16; r++) {
+        const el = document.createElement('span');
+        el.textContent = String(r).padStart(2, '0');
+        if (r === 5 || r === 10) el.className = 'yours';
+        if (r === 6) el.className = 'locked';
+        gutter.appendChild(el);
+      }
+    </script>
+  </body>
+</html>

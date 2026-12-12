@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mock: title screen</title>
+    <link rel="stylesheet" href="./mock.css" />
+  </head>
+  <body>
+    <div class="bench title">
+      <main class="title-main">
+        <p class="vendor-tag">Red team contract / Corvane Memory Systems</p>
+        <h1 class="logo">Hammer <span>Time</span></h1>
+        <ul class="logo-bits" aria-hidden="true">
+          <li>0</li>
+          <li>1</li>
+          <li>1</li>
+          <li>0</li>
+          <li>1</li>
+          <li class="flipped">&#x2715;</li>
+          <li>0</li>
+          <li>1</li>
+        </ul>
+        <p class="pitch">Flip one bit you are never allowed to touch.</p>
+
+        <nav class="menu" aria-label="Main menu">
+          <button class="btn primary" type="button">Play <small>Contract 01</small></button>
+          <button class="btn" type="button" disabled>Continue <small>no save yet</small></button>
+          <button class="btn" type="button">How to play <small>30 seconds</small></button>
+          <button class="btn sound" type="button" role="switch" aria-checked="true">
+            Sound <small class="state">on</small>
+          </button>
+        </nav>
+
+        <div class="title-chip pkg" aria-hidden="true">
+          <span class="pkg-notch"></span>
+          <div class="silk" style="position: absolute; left: 40px; right: 30px; top: 22px">
+            <span class="mark">Corvane</span>
+            <span class="code">CV14 TALC</span>
+            <span class="spacer"></span>
+            <span class="hide-phone">512 bit DRAM / 2014 / vault grade</span>
+          </div>
+        </div>
+      </main>
+
+      <footer class="title-foot">
+        <span class="parity">&gt; PARITY: You're late. The chip is already on the bench.</span>
+        <span>Corvane Memory Systems is fictional. The bug is not.</span>
+      </footer>
+    </div>
+  </body>
+</html>

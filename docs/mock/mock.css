@@ -1,0 +1,735 @@
+/* Static mock for the remake. Not wired into the app. */
+
+@font-face {
+  font-family: 'Chakra Petch';
+  font-weight: 500;
+  src: url('./fonts/chakra-petch-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-weight: 700;
+  src: url('./fonts/chakra-petch-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 400;
+  src: url('./fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 500;
+  src: url('./fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 600;
+  src: url('./fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+}
+
+:root {
+  /* Bench at night */
+  --bench-0: #06070b;
+  --bench-1: #0c0f16;
+  --bench-2: #141923;
+  --bench-3: #1d2431;
+  --line: #2a3446;
+
+  /* Text */
+  --ink: #e9eef6;
+  --ink-2: #a3b0c2;
+  --ink-3: #7f8da3;
+
+  /* Meanings carried over from the current build */
+  --amber: #ffb547; /* rows in the pattern, primary actions */
+  --amber-deep: #7a4a08;
+  --teal: #2ec4b6; /* idle cells */
+  --teal-deep: #0f5c58;
+  --green: #5cff9d; /* refresh sweeps, handler phosphor */
+
+  /* New: used for flips and nothing else */
+  --flip: #ff3d81;
+
+  /* Lock bit brackets and the chip itself */
+  --lock: #f6f1e1;
+  --pkg: #15171d;
+  --pkg-hi: #262a33;
+  --pin: #c9b27a;
+  --silk: #c3c8d2;
+
+  --display: 'Chakra Petch', 'Arial Narrow', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bench-0);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The bench: an anti-static mat under a single lamp. */
+.bench {
+  position: relative;
+  min-height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% -8%, rgba(255, 190, 110, 0.13), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.6) 100%),
+    repeating-linear-gradient(0deg, rgba(160, 190, 230, 0.028) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(90deg, rgba(160, 190, 230, 0.028) 0 1px, transparent 1px 44px),
+    linear-gradient(180deg, #0d1119, #07080d 70%);
+}
+
+/* Buttons */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--bench-3), var(--bench-2));
+  color: var(--ink);
+  font: 600 15px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.btn small {
+  font: 400 12px var(--mono);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--ink-2);
+}
+.btn.primary {
+  border-color: var(--amber);
+  background: linear-gradient(180deg, #ffc56b, var(--amber));
+  color: #1a1002;
+  box-shadow: 0 0 0 1px rgba(255, 181, 71, 0.25), 0 8px 28px rgba(255, 181, 71, 0.22);
+}
+.btn.primary small {
+  color: #4a2f04;
+}
+.btn[disabled] {
+  color: var(--ink-3);
+  border-style: dashed;
+  background: transparent;
+  cursor: not-allowed;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+kbd {
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font: 500 11px var(--mono);
+  opacity: 0.75;
+}
+
+/* CRT panel: handler messages and, later, stats. Scanlines and glow stay light. */
+.crt {
+  position: relative;
+  padding: 16px 18px 18px;
+  border: 1px solid #1f3a2c;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 0%, #0f2419, #07110c 75%);
+  box-shadow:
+    inset 0 0 40px rgba(92, 255, 157, 0.06),
+    0 0 0 4px #0b0d12,
+    0 0 0 5px var(--line),
+    0 12px 40px rgba(0, 0, 0, 0.6);
+  color: var(--green);
+  font: 400 14px/1.65 var(--mono);
+  text-shadow: 0 0 6px rgba(92, 255, 157, 0.35);
+  overflow: hidden;
+  /* Stays lit above the tutorial scrim. */
+  z-index: 6;
+}
+.crt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
+}
+.crt-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: #8fd9ae;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+.crt p {
+  margin: 0 0 6px;
+}
+.crt .who {
+  color: #b8ffd3;
+  font-weight: 600;
+}
+.crt .cursor {
+  display: inline-block;
+  width: 9px;
+  height: 16px;
+  margin-left: 2px;
+  background: var(--green);
+  vertical-align: -3px;
+}
+.crt .skip {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  margin-top: 6px;
+  color: #8fd9ae;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-shadow: none;
+}
+
+/* ------------------------------------------------------------------ title */
+
+.title {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 100vh;
+}
+.title-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px 0;
+  text-align: center;
+}
+.vendor-tag {
+  margin: 0 0 18px;
+  color: var(--ink-3);
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.logo {
+  margin: 0;
+  font: 700 clamp(56px, 11.5vw, 148px) / 0.9 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-shadow: 0 0 60px rgba(255, 181, 71, 0.16);
+}
+.logo span {
+  color: var(--amber);
+}
+/* One row of bits under the logo. One of them did not survive. */
+.logo-bits {
+  display: flex;
+  gap: 5px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.logo-bits li {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  background: var(--teal);
+  color: rgba(4, 16, 18, 0.75);
+  font: 600 12px var(--mono);
+}
+.logo-bits li.flipped {
+  background: var(--flip);
+  color: #fff;
+  box-shadow: 0 0 18px rgba(255, 61, 129, 0.7);
+}
+.pitch {
+  margin: 22px 0 30px;
+  color: var(--ink-2);
+  font-size: clamp(15px, 1.6vw, 19px);
+}
+.menu {
+  display: grid;
+  gap: 10px;
+  width: min(320px, 100%);
+}
+.menu .sound .state {
+  color: var(--green);
+}
+
+/* The closed chip at the bottom edge of the title screen. No grid yet. */
+.title-chip {
+  position: relative;
+  width: min(760px, 92vw);
+  height: 120px;
+  margin: 40px auto -46px;
+}
+.title-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  border-top: 1px solid rgba(42, 52, 70, 0.6);
+  background: rgba(6, 7, 11, 0.86);
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.title-foot .parity {
+  color: var(--green);
+}
+
+/* ------------------------------------------------------- chip package */
+
+.pkg {
+  position: relative;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse 90% 60% at 30% 0%, rgba(255, 255, 255, 0.055), transparent 60%),
+    linear-gradient(180deg, #1b1e26, var(--pkg) 40%, #101216);
+  box-shadow:
+    inset 0 1px 0 var(--pkg-hi),
+    inset 0 -2px 0 #07080b,
+    0 26px 50px rgba(0, 0, 0, 0.7),
+    0 3px 0 #050608;
+}
+/* Gull-wing pins along the top and bottom edges. */
+.pkg::before,
+.pkg::after {
+  content: '';
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  height: 11px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 5px,
+    #7d6c40 5px 6px,
+    var(--pin) 6px 13px,
+    #efe1b0 13px 14px,
+    #7d6c40 14px 15px,
+    transparent 15px 22px
+  );
+}
+.pkg::before {
+  top: -11px;
+  border-radius: 2px 2px 0 0;
+}
+.pkg::after {
+  bottom: -11px;
+  border-radius: 0 0 2px 2px;
+  filter: brightness(0.7);
+}
+.pkg-notch {
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  width: 13px;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: 0 13px 13px 0;
+  background: #07080b;
+  box-shadow: inset -1px 0 0 var(--pkg-hi);
+}
+.pkg-dot {
+  position: absolute;
+  left: 22px;
+  bottom: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #0a0b0e;
+  box-shadow: inset 0 1px 1px #000, 0 1px 0 var(--pkg-hi);
+}
+.silk {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  color: var(--silk);
+  font: 500 12px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.88;
+}
+.silk .mark {
+  font: 700 17px var(--display);
+  letter-spacing: 0.2em;
+}
+.silk .code {
+  font: 700 22px var(--display);
+  letter-spacing: 0.12em;
+  color: #e3e6ec;
+}
+.silk .spacer {
+  flex: 1;
+}
+
+/* ---------------------------------------------------------------- level */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 48px;
+  padding: 0 20px;
+  border-bottom: 1px solid rgba(42, 52, 70, 0.7);
+  background: rgba(6, 7, 11, 0.7);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.topbar b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.topbar .tools {
+  display: flex;
+  gap: 16px;
+}
+.level {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 28px;
+  align-items: start;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 34px 24px 24px;
+}
+.pkg.chip {
+  padding: 14px 18px 20px 16px;
+}
+.pkg.chip .silk {
+  margin: 0 0 12px 46px;
+}
+.die {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 30px;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 4px;
+  background: #050609;
+  box-shadow: inset 0 2px 8px #000, 0 1px 0 var(--pkg-hi);
+}
+.gutter {
+  display: grid;
+  grid-template-rows: repeat(16, 1fr);
+  gap: 2px;
+  color: var(--ink-3);
+  font: 500 11px var(--mono);
+}
+.gutter span {
+  display: grid;
+  place-items: center;
+}
+.gutter .yours {
+  border: 1px solid var(--amber);
+  border-radius: 3px;
+  background: rgba(255, 181, 71, 0.14);
+  color: var(--amber);
+  font-weight: 600;
+}
+.gutter .locked {
+  color: var(--lock);
+}
+.cells {
+  display: grid;
+  grid-template-columns: repeat(32, 1fr);
+  grid-template-rows: repeat(16, 1fr);
+  gap: 2px;
+  aspect-ratio: 32 / 16.5;
+}
+.cells i {
+  display: grid;
+  place-items: center;
+  background: var(--teal);
+  color: rgba(3, 20, 22, 0.7);
+  font: 600 10px var(--mono);
+  font-style: normal;
+}
+.cells i.lockbit {
+  position: relative;
+  background: #49d6c9;
+  color: #021012;
+}
+.cells i.lockbit::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--lock);
+  clip-path: polygon(0 0, 38% 0, 38% 30%, 62% 30%, 62% 0, 100% 0, 100% 38%, 70% 38%, 70% 62%, 100% 62%, 100% 100%, 62% 100%, 62% 70%, 38% 70%, 38% 100%, 0 100%, 0 62%, 30% 62%, 30% 38%, 0 38%);
+}
+/* Lock bit charge meter, on the die next to the rows. */
+.charge {
+  position: relative;
+  border: 1px solid #2b3a44;
+  border-radius: 3px;
+  background: #0a1114;
+  overflow: hidden;
+}
+.charge b {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  top: 2px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(0deg, var(--teal) 0 5px, #1b8f86 5px 7px);
+}
+
+.tray {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 34px;
+}
+.tray h3 {
+  margin: 0;
+  color: var(--ink-2);
+  font: 500 12px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.slots {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.slots li {
+  width: 46px;
+  height: 46px;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+}
+.tray .btn {
+  width: auto;
+  min-width: 150px;
+  margin-left: auto;
+}
+
+/* Tutorial spotlight: everything except the subject sits under a scrim. */
+.spot {
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 0 0 4000px rgba(3, 4, 8, 0.74), 0 0 34px rgba(233, 238, 246, 0.28);
+  pointer-events: none;
+  z-index: 5;
+}
+.coach {
+  position: absolute;
+  z-index: 6;
+  width: 320px;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: var(--bench-2);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+}
+.coach::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 34px;
+  width: 14px;
+  height: 14px;
+  border-left: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  background: var(--bench-2);
+  transform: rotate(45deg);
+}
+.coach .step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+}
+.pips {
+  display: flex;
+  gap: 4px;
+}
+.pips i {
+  width: 14px;
+  height: 4px;
+  background: var(--line);
+}
+.pips i.on {
+  background: var(--amber);
+}
+.coach h2 {
+  margin: 0 0 6px;
+  font: 700 26px/1.1 var(--display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.coach p {
+  margin: 0 0 14px;
+  color: var(--ink-2);
+}
+.coach .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.coach .btn {
+  width: auto;
+  min-height: 42px;
+}
+.coach a {
+  color: var(--ink-2);
+  font-size: 12px;
+  text-underline-offset: 3px;
+}
+
+/* ---------------------------------------------------------------- phone */
+
+@media (max-width: 720px) {
+  .title-main {
+    padding-top: 28px;
+  }
+  .title-chip {
+    height: 90px;
+    margin-top: 28px;
+  }
+  .title-foot {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .silk .mark {
+    font-size: 13px;
+  }
+  .silk .code {
+    font-size: 16px;
+  }
+  .silk {
+    gap: 8px;
+    font-size: 10px;
+  }
+  .topbar {
+    padding: 0 12px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+  .level {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 12px 12px 120px;
+  }
+  .level .crt {
+    order: -1;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  .pkg.chip {
+    padding: 10px 8px 14px;
+  }
+  .pkg.chip .silk {
+    margin-left: 30px;
+  }
+  .pkg::before,
+  .pkg::after {
+    left: 14px;
+    right: 14px;
+  }
+  .die {
+    grid-template-columns: 24px minmax(0, 1fr) 14px;
+    gap: 4px;
+    padding: 5px;
+  }
+  .gutter {
+    font-size: 9px;
+    line-height: 1;
+  }
+  .cells {
+    gap: 1px;
+    aspect-ratio: 32 / 25;
+  }
+  /* On a phone the handler is a strip that shows one line at a time. */
+  .level .crt p:not(:last-of-type),
+  .level .crt .crt-head span:last-child {
+    display: none;
+  }
+  .level .crt .crt-head {
+    margin-bottom: 2px;
+  }
+  .level .crt .skip {
+    position: absolute;
+    right: 12px;
+    top: 8px;
+    margin: 0;
+  }
+  .topbar .hide-phone {
+    display: none;
+  }
+  .topbar span {
+    white-space: nowrap;
+  }
+  .cells i {
+    font-size: 0;
+  }
+  .cells i.lockbit::before {
+    inset: -4px;
+  }
+  .silk .hide-phone {
+    display: none;
+  }
+  .tray {
+    margin-top: 20px;
+  }
+  .slots li {
+    width: 38px;
+    height: 38px;
+  }
+  .tray .btn {
+    min-width: 96px;
+  }
+  /* The coach mark becomes a bottom sheet with the button under the thumb. */
+  .coach {
+    position: fixed;
+    left: 0 !important;
+    right: 0;
+    bottom: 0;
+    top: auto !important;
+    width: auto;
+    border-width: 1px 0 0;
+    border-radius: 14px 14px 0 0;
+    padding: 16px 16px 20px;
+  }
+  .coach::before {
+    display: none;
+  }
+  .coach .row {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    text-align: center;
+  }
+  .coach .btn {
+    justify-content: center;
+    min-height: 50px;
+  }
+}
