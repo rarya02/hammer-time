@@ -7,6 +7,8 @@ function memoryStorage(): StorageLike {
   return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
 }
 
+const BASE = { muted: false, seen: [], unlockAll: false };
+
 const throwing: StorageLike = {
   getItem: () => {
     throw new Error('blocked');
@@ -20,27 +22,33 @@ describe('settings', () => {
   it('remembers the mute toggle', () => {
     const s = memoryStorage();
     expect(loadSettings(s).muted).toBe(false);
-    saveSettings({ muted: true }, s);
+    saveSettings({ ...BASE, muted: true }, s);
     expect(loadSettings(s).muted).toBe(true);
   });
 
   it('survives blocked, missing or corrupt storage', () => {
-    expect(loadSettings(throwing)).toEqual({ muted: false });
-    expect(() => saveSettings({ muted: true }, throwing)).not.toThrow();
-    expect(loadSettings(null)).toEqual({ muted: false });
+    expect(loadSettings(throwing)).toEqual(BASE);
+    expect(() => saveSettings({ ...BASE, muted: true }, throwing)).not.toThrow();
+    expect(loadSettings(null)).toEqual(BASE);
     const s = memoryStorage();
     s.setItem('hammer-time:settings:v1', '{nope');
-    expect(loadSettings(s)).toEqual({ muted: false });
-    s.setItem('hammer-time:settings:v1', '{"muted":"yes","tutorialDone":7}');
-    expect(loadSettings(s)).toEqual({ muted: false });
+    expect(loadSettings(s)).toEqual(BASE);
+    s.setItem('hammer-time:settings:v1', '{"muted":"yes","tutorialDone":7,"seen":["trr",4],"unlockAll":"yes"}');
+    expect(loadSettings(s)).toEqual({ ...BASE, seen: ['trr'] });
   });
 
   it('offers the tutorial to new players only, until it is finished or replayed', () => {
-    expect(tutorialPending({ muted: false }, false)).toBe(true);
+    expect(tutorialPending(BASE, false)).toBe(true);
     // A save from before the tutorial existed counts as done.
-    expect(tutorialPending({ muted: false }, true)).toBe(false);
-    expect(tutorialPending({ muted: false, tutorialDone: true }, false)).toBe(false);
+    expect(tutorialPending(BASE, true)).toBe(false);
+    expect(tutorialPending({ ...BASE, tutorialDone: true }, false)).toBe(false);
     // Replay from How to play.
-    expect(tutorialPending({ muted: false, tutorialDone: false }, true)).toBe(true);
+    expect(tutorialPending({ ...BASE, tutorialDone: false }, true)).toBe(true);
+  });
+
+  it('remembers which mechanics have been met and the unlock switch', () => {
+    const s = memoryStorage();
+    saveSettings({ ...BASE, seen: ['refresh', 'trr'], unlockAll: true }, s);
+    expect(loadSettings(s)).toEqual({ ...BASE, seen: ['refresh', 'trr'], unlockAll: true });
   });
 });

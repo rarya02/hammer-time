@@ -2,10 +2,13 @@ import { useEffect, useRef } from 'react';
 
 export type ShortcutMap = Partial<Record<string, () => void>>;
 
+/** Radios, checkboxes and sliders take arrows and Space, never letters, so letter shortcuts are safe on them. */
+const NOT_TEXT = new Set(['radio', 'checkbox', 'range', 'button']);
+
 function isTyping(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
-  const tag = el.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  if (el instanceof HTMLInputElement) return !NOT_TEXT.has(el.type);
+  return el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 }
 
 /**
@@ -21,7 +24,13 @@ export function useShortcuts(map: ShortcutMap, enabled = true): void {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      // A dialog (the Field Manual, How to play) owns the keyboard while it is open,
+      // Escape above all: the browser closes it, and nothing behind it should react.
+      if (e.target instanceof Element && e.target.closest('dialog')) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      // Space, Enter and the arrows belong to a focused radio, checkbox or slider.
+      if (e.target instanceof HTMLInputElement && key.length !== 1) return;
+      if (e.target instanceof HTMLInputElement && key === ' ') return;
       if (e.target instanceof HTMLButtonElement) {
         if (key === 'Enter') return;
         if (key === ' ' && !('spaceShortcut' in e.target.dataset)) return;

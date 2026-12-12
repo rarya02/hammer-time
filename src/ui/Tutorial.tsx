@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TUTORIAL_ROW, TUTORIAL_STEPS } from '../game/story';
 import type { GameController } from './controller';
-import { lockCharge, lockChargeText } from './LockMeter';
 import { prefersReducedMotion } from './motion';
 import { playBlip } from './sound';
 import { STEP_FLIP, STEP_LOCK, STEP_MEMORY, STEP_ROW, STEP_RUN, STEP_WATCH, tutorialStep } from './tutorialSteps';
@@ -144,7 +143,9 @@ interface CoachProps {
 /** One instruction at a time. A side note on desktop, a bottom sheet on a phone. */
 export function Coach({ step, controller, onNext, onFinish, onSkip }: CoachProps) {
   const text = TUTORIAL_STEPS[step];
-  const charge = lockCharge(controller);
+  const target = controller.target;
+  const flipped = !!target && controller.sim.isFlipped(target.row, target.col);
+  const chargeText = flipped ? 'flipped' : `${Math.round(controller.lockFraction() * 100)}%`;
   const rowName = String(TUTORIAL_ROW).padStart(2, '0');
 
   return (
@@ -191,9 +192,9 @@ export function Coach({ step, controller, onNext, onFinish, onSkip }: CoachProps
             Run is lit <kbd className="keycap">Space</kbd>
           </span>
         )}
-        {text.action === 'watch' && charge && (
+        {text.action === 'watch' && (
           <span className="coach-wait live" aria-hidden="true">
-            Lock charge {lockChargeText(charge)}
+            Lock charge {chargeText}
           </span>
         )}
       </div>

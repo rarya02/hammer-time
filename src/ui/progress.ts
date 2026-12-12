@@ -4,6 +4,8 @@ export interface LevelProgress {
   completed: boolean;
   /** Defender levels: best overhead with zero flips. */
   bestOverhead?: number;
+  /** Attack levels: fewest ticks to flip the lock bit. */
+  bestTicks?: number;
   stars?: number;
   failedRuns?: number;
   conceded?: boolean;
@@ -55,6 +57,9 @@ export function recordResult(progress: Progress, id: string, update: LevelProgre
   };
   if (prev.bestOverhead !== undefined && update.bestOverhead !== undefined) {
     next.bestOverhead = Math.min(prev.bestOverhead, update.bestOverhead);
+  }
+  if (prev.bestTicks !== undefined && update.bestTicks !== undefined) {
+    next.bestTicks = Math.min(prev.bestTicks, update.bestTicks);
   }
   if (prev.stars !== undefined && update.stars !== undefined) next.stars = Math.max(prev.stars, update.stars);
   return { ...progress, [id]: next };
