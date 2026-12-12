@@ -75,14 +75,28 @@ const settings = () => JSON.parse(localStorage.getItem('hammer-time:settings:v1'
 const progress = () => JSON.parse(localStorage.getItem('hammer-time:progress:v1') ?? '{}');
 
 describe('title screen', () => {
-  it('shows the logo, the pitch and the menu, and no grid', () => {
+  it('shows the logo, the pitch and the menu over an attract mode that asks nothing of the player', () => {
     render(<App />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hammer Time');
     expect(screen.getByText('Flip one bit you are never allowed to touch.')).toBeTruthy();
     expect(has(/^Play/)).toBe(true);
     expect(has(/^How to play/)).toBe(true);
     expect(screen.getByRole('switch', { name: /Sound/ })).toBeTruthy();
-    expect(document.querySelector('canvas')).toBeNull();
+    // The chip behind the logo and the logo itself are decoration: hidden from assistive tech, no row keys.
+    const attract = document.querySelector('.attract')!;
+    expect(attract.getAttribute('aria-hidden')).toBe('true');
+    expect(attract.querySelector('canvas')).not.toBeNull();
+    expect(attract.querySelector('button')).toBeNull();
+    expect(document.querySelector('canvas.logo-canvas')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('runs the attract attack by itself and starts over after the flip', async () => {
+    render(<App />);
+    // Nothing has been pressed. Give it time to start, flip the bit, and reset.
+    await act(async () => void (await new Promise((r) => setTimeout(r, 1300))));
+    await runFrames(50);
+    expect(progress()['first-hammer']).toBeUndefined();
+    expect(localStorage.getItem('hammer-time:progress:v1')).toBeNull();
   });
 
   it('sends a new player from Play straight into the guided first contract', async () => {
@@ -173,18 +187,23 @@ describe('guided first contract', () => {
 
     await runFrames(40);
     expect(screen.getByText('The bit flips.')).toBeTruthy();
-    // The result waits until the tutorial is finished.
-    expect(screen.queryByText('BIT FLIPPED')).toBeNull();
-    expect(progress()['first-hammer'].completed).toBe(true);
+    // The paperwork waits until the tutorial is finished.
+    expect(document.querySelector('.result-sheet')).toBeNull();
+    expect(progress()['first-hammer']).toMatchObject({ completed: true, stars: 3 });
 
     click(/^Finish/);
     expect(coach()).toBeNull();
-    expect(screen.getByText('BIT FLIPPED')).toBeTruthy();
-    expect(has('Step')).toBe(true);
-    expect(has('Skip to end')).toBe(true);
+    expect(document.querySelector('.result-sheet [role="status"]')!.textContent).toBe('BREACHED');
+    expect(screen.getByLabelText('3 of 3 stars')).toBeTruthy();
     expect(document.querySelector('.speed')).not.toBeNull();
     expect(settings().tutorialDone).toBe(true);
-    await waitFor(() => expect(document.activeElement).toBe(button('Next level')));
+    await waitFor(() => expect(document.activeElement).toBe(button('Next contract')));
+
+    // Replay puts the full contract back on the bench.
+    click('Replay');
+    expect(document.querySelector('.result-sheet')).toBeNull();
+    expect(has('Step')).toBe(true);
+    expect(has('Skip to end')).toBe(true);
 
     // Coming back later is the plain contract.
     await go('#/bench');
@@ -255,5 +274,53 @@ describe('arriving by link with nothing saved', () => {
     window.location.hash = '#/attack/table-flood';
     render(<App />);
     expect(screen.queryByRole('link', { name: 'Play the tutorial' })).toBeNull();
+  });
+});
+
+describe('contract 1 on the bench', () => {
+  const open = () => {
+    localStorage.setItem('hammer-time:settings:v1', JSON.stringify({ muted: false, tutorialDone: true }));
+    window.location.hash = '#/attack/first-hammer';
+    render(<App />);
+  };
+  const sheet = () => document.querySelector('.result-sheet');
+
+  it('keeps every reading available as text beside the drawn instruments', () => {
+    open();
+    const meter = screen.getByRole('meter', { name: 'Lock bit charge' });
+    expect(meter.getAttribute('aria-valuenow')).toBe('100');
+    expect(document.querySelector('.bench-readout')!.textContent).toContain('0 of 128');
+    click(/Row 5, attacker/);
+    click('Step');
+    expect(document.querySelector('.bench-readout')!.textContent).toContain('1 of 128');
+    expect(Number(meter.getAttribute('aria-valuenow'))).toBeLessThan(100);
+  });
+
+  it('stamps a win BREACHED, lands the stars and saves them', async () => {
+    open();
+    click(/Row 5, attacker/);
+    click('Run');
+    await runFrames(50);
+    await waitFor(() => expect(sheet()).not.toBeNull(), { timeout: 3000 });
+    expect(sheet()!.querySelector('[role="status"]')!.textContent).toBe('BREACHED');
+    expect(screen.getByLabelText('3 of 3 stars')).toBeTruthy();
+    expect(sheet()!.textContent).toContain('flipped on tick 45');
+    expect(progress()['first-hammer']).toMatchObject({ completed: true, stars: 3 });
+  });
+
+  it('stamps a failed run HELD and says why in plain words', async () => {
+    open();
+    click(/Row 10, attacker/);
+    click('Skip to end');
+    await waitFor(() => expect(sheet()).not.toBeNull(), { timeout: 2000 });
+    expect(sheet()!.querySelector('[role="status"]')!.textContent).toBe('TARGET HELD');
+    expect(sheet()!.textContent).toContain('Row 10 is 4 rows away from the lock bit');
+    expect(progress()['first-hammer'].failedRuns).toBe(1);
+
+    click('Try again');
+    expect(sheet()).toBeNull();
+    expect(document.querySelector('.bench-readout')!.textContent).toContain('0 of 128');
+    // The pattern is kept, so the player can see what to change.
+    expect(has(/Step 1: row 10\. Remove\./)).toBe(true);
   });
 });
