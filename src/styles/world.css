@@ -3926,3 +3926,8 @@ a.key {
     margin-left: auto;
   }
 }
+
+/* The closing message is read in full, on every screen size. */
+.report-parity .tape p {
+  display: block !important;
+}
