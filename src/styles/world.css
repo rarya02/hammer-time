@@ -1,0 +1,2063 @@
+/*
+ * The bench at night: the world of the title screen and of a contract.
+ *
+ * Three materials. Hardware (board, socket, instruments, deck) is lit by one
+ * lamp and lettered in --legend. Paper (the contract, stamps, tutorial
+ * cards) is the vendor's service manual, set in --legend and --mono, with
+ * the handler's pencil in --hand. The die itself is drawn on a canvas.
+ */
+
+:root {
+  --mat: #13201d;
+  --pcb: #0f3a2c;
+  --pcb-deep: #082419;
+  --gold: #d9b45a;
+  --gold-hi: #f6e3a1;
+  --gold-lo: #7c6226;
+  --enamel: #c7bfa9;
+  --enamel-lo: #8e8774;
+  --enamel-ink: #2a271f;
+  --danger: #ff5a3c;
+  --phosphor: #7dffb0;
+  --paper: #ece3cc;
+  --paper-lo: #d9ceb1;
+  --paper-ink: #1c1a16;
+  --paper-soft: #5a554a;
+  --stamp-red: #c2301c;
+  --pencil: #2748a0;
+  --z-sheet-layer: 40;
+}
+
+/* ------------------------------------------------------------ the bench */
+
+.bench,
+.title2 {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #172622, #0c1513);
+  color: var(--ink);
+  font-family: var(--mono);
+}
+.bench {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 20px 20px;
+}
+.bench-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bench-bg .grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.45;
+  mix-blend-mode: overlay;
+}
+/* One lamp. It breathes, very slightly. */
+.bench-bg .lamp {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 62% 70% at 36% 44%, rgba(255, 214, 150, 0.2), rgba(255, 190, 110, 0.07) 45%, transparent 72%),
+    radial-gradient(ellipse 80% 90% at 40% 46%, transparent 42%, rgba(0, 0, 0, 0.5) 80%, rgba(0, 0, 0, 0.8) 100%);
+  animation: lamp-breathe 7s ease-in-out infinite;
+}
+@keyframes lamp-breathe {
+  50% {
+    opacity: 0.9;
+  }
+  /* Old bulbs dip now and then. */
+  71% {
+    opacity: 0.96;
+  }
+  72% {
+    opacity: 0.8;
+  }
+  73% {
+    opacity: 0.97;
+  }
+}
+/* Dust drifting through the lamp light. */
+.mote {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 232, 190, 0.75);
+  filter: blur(0.6px);
+  opacity: 0;
+  animation: mote-drift linear infinite;
+}
+@keyframes mote-drift {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.55;
+  }
+  60% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translate(9vw, -14vh);
+    opacity: 0;
+  }
+}
+.bench > header,
+.bench > main,
+.title2 > main,
+.title2 > footer {
+  position: relative;
+}
+
+/* ------------------------------------------------- shared bench hardware */
+
+.screw {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f3f1ea, #9c9a93 45%, #4a4944 100%);
+  box-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.7),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.5);
+}
+.screw::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 7px;
+  height: 2px;
+  background: #2b2a27;
+  transform: rotate(30deg);
+}
+.screw.tl {
+  left: 8px;
+  top: 8px;
+}
+.screw.tr {
+  right: 8px;
+  top: 8px;
+}
+.screw.tr::after {
+  transform: rotate(-20deg);
+}
+.screw.bl {
+  left: 8px;
+  bottom: 8px;
+}
+.screw.bl::after {
+  transform: rotate(70deg);
+}
+.screw.br {
+  right: 8px;
+  bottom: 8px;
+}
+
+/* Embossed label tape */
+.dymo {
+  display: inline-block;
+  padding: 3px 12px 2px;
+  background: linear-gradient(180deg, #1d1d20, #0e0e10);
+  color: #f4f1e8;
+  font: 700 1rem/1.3 var(--legend);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 2px;
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  text-shadow:
+    0 1px 0 #000,
+    0 -1px 0 rgba(255, 255, 255, 0.35);
+}
+.dymo.red {
+  background: linear-gradient(180deg, #b3261a, #8a1a10);
+}
+.dymo.small {
+  font-size: 0.75rem;
+  padding: 2px 8px 1px;
+}
+a.dymo:hover {
+  color: var(--amber);
+}
+
+/* Instrument casings: enamelled steel */
+.unit {
+  position: relative;
+  padding: 12px 14px 14px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #d6cfba, var(--enamel) 30%, var(--enamel-lo));
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.28),
+    0 18px 30px rgba(0, 0, 0, 0.7),
+    0 3px 0 #2f2c25;
+  color: var(--enamel-ink);
+}
+.unit .screw {
+  width: 12px;
+  height: 12px;
+  left: auto;
+  top: 6px;
+}
+.unit .screw::after {
+  top: 5px;
+}
+.unit .screw.tl {
+  left: 6px;
+}
+.unit .screw.tr {
+  right: 6px;
+}
+.legend {
+  margin: 0 0 8px;
+  padding-left: 16px;
+  color: var(--enamel-ink);
+  font: 700 0.9rem/1.2 var(--legend);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+/* A cathode ray tube behind a bezel */
+.tube {
+  position: relative;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 40%, #0c2a1c, #04120b 80%);
+  box-shadow:
+    inset 0 0 0 3px #0a0c0a,
+    inset 0 0 30px #000,
+    0 0 0 6px #3a372f,
+    0 0 0 7px #1b1915,
+    0 2px 0 8px rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+  margin: 8px;
+}
+.tube::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.1), transparent 30%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+.tube canvas,
+.tube svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Smoked glass over a numeric display */
+.window {
+  display: block;
+  padding: 6px 8px 4px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #1a0605, #0c0202);
+  box-shadow:
+    inset 0 3px 8px #000,
+    0 0 0 3px #2a2823,
+    0 1px 0 4px rgba(255, 255, 255, 0.3);
+}
+.sevenseg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sevenseg .seg {
+  fill: rgba(120, 30, 20, 0.28);
+}
+.sevenseg .seg.on {
+  fill: currentColor;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+.knob {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#1c1c1e 0 6deg, #34343a 6deg 12deg);
+  box-shadow:
+    0 5px 8px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 5px #111,
+    inset 0 0 0 6px #555;
+}
+.knob::after {
+  content: '';
+  position: absolute;
+  left: 18px;
+  top: 4px;
+  width: 4px;
+  height: 13px;
+  border-radius: 2px;
+  background: #f4efe2;
+  transform-origin: 2px 16px;
+  transform: rotate(-40deg);
+}
+.knob.k2::after {
+  transform: rotate(60deg);
+}
+.led {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #3a1410;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.led.green {
+  background: #39ff88;
+  box-shadow: 0 0 10px #39ff88;
+}
+.led.red {
+  background: var(--danger);
+  box-shadow: 0 0 10px var(--danger);
+}
+.led.amber {
+  background: var(--amber);
+  box-shadow: 0 0 10px var(--amber);
+  animation: led-blink 0.16s steps(2) infinite;
+}
+@keyframes led-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+.board-leds {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  margin-left: 26px;
+  font-size: 0.68rem;
+}
+.board-leds .led {
+  margin-left: 10px;
+}
+.lamp-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--enamel-ink);
+  font: 700 0.72rem var(--legend);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Power-on: tubes and displays are dark until their unit comes up, then flicker to life. */
+.unit:not(.is-on) .tube,
+.unit:not(.is-on) .window,
+.lockled:not(.is-on) .window {
+  filter: brightness(0.35);
+}
+.unit.is-on .tube {
+  animation: tube-on 0.5s steps(1) 1;
+}
+@keyframes tube-on {
+  0% {
+    filter: brightness(2.2);
+  }
+  18% {
+    filter: brightness(0.4);
+  }
+  36% {
+    filter: brightness(1.6);
+  }
+  60% {
+    filter: brightness(0.8);
+  }
+  100% {
+    filter: none;
+  }
+}
+
+/* ------------------------------------------------------------ top strip */
+
+.bench-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  z-index: 1;
+}
+.bench-top .back {
+  margin-top: 8px;
+  transform: rotate(-1.5deg);
+}
+.plate {
+  margin: 4px 0 0 auto;
+  padding: 6px 18px;
+  border-radius: 4px;
+  transform: rotate(0.6deg);
+  background: linear-gradient(135deg, #e7c873, #b8913a 45%, #e9cf85 60%, #9a7526);
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  color: #2c2006;
+  font: 700 1.15rem var(--legend);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- paper */
+
+.paper {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04 .7' numOctaves='3' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .42 0 0 0 0 .26 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23p)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 30% 10%, rgba(255, 255, 255, 0.4), transparent 60%),
+    linear-gradient(180deg, var(--paper), var(--paper-lo));
+  color: var(--paper-ink);
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.manual-head {
+  margin: 0;
+  color: var(--paper-soft);
+  font: 700 0.78rem/1.35 var(--legend);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.struck {
+  position: relative;
+  white-space: nowrap;
+}
+.struck svg {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: 0;
+  width: calc(100% + 6px);
+  height: 100%;
+  overflow: visible;
+}
+.struck path {
+  fill: none;
+  stroke: var(--pencil);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.pencil-note {
+  display: inline-block;
+  color: var(--pencil);
+  font: 700 1.3rem/1 var(--hand);
+  letter-spacing: 0;
+  text-transform: none;
+  transform: rotate(-2deg);
+}
+.slip {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 7px 16px 8px;
+  transform: rotate(-0.5deg);
+  border-left: 3px double var(--paper-ink);
+}
+.slip-title {
+  margin: 0 0 1px;
+  font: 500 0.95rem/1.2 var(--legend);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.slip-title b {
+  font-weight: 700;
+  margin-right: 10px;
+}
+.slip-goal {
+  margin: 2px 0 0;
+  font: 500 0.82rem/1.3 var(--mono);
+}
+.slip-stars {
+  color: var(--stamp-red);
+  letter-spacing: 0.12em;
+}
+
+/* Rubber stamps */
+.stamp {
+  margin: 0;
+  padding: 6px 16px 4px;
+  border: 6px solid currentColor;
+  color: var(--stamp-red);
+  font: 700 3.4rem/0.95 var(--legend);
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+  /* Uneven ink */
+  -webkit-mask-image:
+    radial-gradient(circle at 30% 40%, #000 55%, rgba(0, 0, 0, 0.6) 100%), repeating-linear-gradient(17deg, #000 0 7px, rgba(0, 0, 0, 0.72) 7px 9px);
+  mask-image:
+    radial-gradient(circle at 30% 40%, #000 55%, rgba(0, 0, 0, 0.6) 100%), repeating-linear-gradient(17deg, #000 0 7px, rgba(0, 0, 0, 0.72) 7px 9px);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.stamp small {
+  display: block;
+  margin-top: 4px;
+  font: 700 0.78rem var(--legend);
+  letter-spacing: 0.22em;
+}
+.stamp.held {
+  color: var(--paper-ink);
+}
+
+/* Printed keys: solid ink with a hard offset, so they read as pressable on paper. */
+.key {
+  min-height: 46px;
+  padding: 8px 20px;
+  border: 2.5px solid var(--paper-ink);
+  background: var(--paper);
+  color: var(--paper-ink);
+  font: 700 1.1rem var(--legend);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 var(--paper-ink);
+  transition: transform 0.06s;
+}
+.key.primary {
+  background: var(--stamp-red);
+  border-color: var(--stamp-red);
+  color: #fff6ea;
+  box-shadow: 4px 4px 0 var(--paper-ink);
+}
+.key:hover {
+  transform: translate(-1px, -1px);
+}
+.key:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--paper-ink);
+}
+.key:focus-visible {
+  outline: 3px solid var(--pencil);
+  outline-offset: 3px;
+}
+
+/* ---------------------------------------------------------- bench layout */
+
+.bench-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(250px, 22vw, 310px);
+  grid-template-areas:
+    'board rack'
+    'deck rack';
+  gap: 14px 18px;
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 0;
+  outline: none;
+  flex: 1;
+  align-content: start;
+}
+
+/* The eval board */
+.board {
+  grid-area: board;
+  position: relative;
+  padding: 8px 34px 26px;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 40% 30%, rgba(120, 255, 200, 0.1), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0 3px, transparent 3px 6px),
+    linear-gradient(180deg, var(--pcb), var(--pcb-deep));
+  box-shadow:
+    0 0 0 2px #06160f,
+    inset 0 0 0 5px rgba(217, 180, 90, 0.22),
+    inset 0 2px 0 rgba(255, 255, 255, 0.12),
+    0 30px 50px rgba(0, 0, 0, 0.75),
+    0 4px 0 #04100b;
+  will-change: transform;
+}
+.board-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 8px 6px 18px;
+}
+.silkscreen {
+  color: rgba(240, 244, 236, 0.78);
+  font: 500 0.8rem var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+/* The big lock charge readout, soldered to the board above the chip */
+.lockled {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lockled .window {
+  width: clamp(130px, 11vw, 160px);
+  padding: 6px 8px 4px;
+}
+.lockled .sevenseg {
+  color: var(--amber);
+}
+.lockled .unit-mark {
+  font: 700 1.7rem var(--legend);
+  color: var(--amber);
+  min-width: 0.8em;
+}
+.lockled.low .sevenseg,
+.lockled.low .unit-mark {
+  color: var(--danger);
+}
+.lockled.low .window {
+  animation: led-alarm 0.36s steps(2) infinite;
+}
+.lockled.open .sevenseg {
+  color: var(--phosphor);
+}
+.lockled.open .window {
+  animation: led-alarm 0.5s steps(2) 6;
+}
+@keyframes led-alarm {
+  50% {
+    filter: brightness(1.7);
+  }
+}
+
+/* ZIF socket */
+.socket {
+  position: relative;
+  padding: 26px 22px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #2a3242, #171c27 30%, #10141c);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.6),
+    0 10px 22px rgba(0, 0, 0, 0.65);
+}
+.socket::before,
+.socket::after {
+  content: '';
+  position: absolute;
+  left: 44px;
+  right: 44px;
+  height: 14px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #05070a 0 9px, #232a38 9px 22px);
+  box-shadow: inset 0 2px 3px #000;
+}
+.socket::before {
+  top: 8px;
+}
+.socket::after {
+  bottom: 8px;
+}
+.lever {
+  position: absolute;
+  left: -26px;
+  bottom: 34px;
+  width: 22px;
+  height: 130px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #6f7682, #d9dde3 40%, #7b818c);
+  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.7);
+  transform-origin: 50% 100%;
+  transition: transform 0.2s ease-in;
+}
+.lever::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: -18px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff9d7a, #c23a1e 55%, #6d1c0c);
+  box-shadow: 0 5px 8px rgba(0, 0, 0, 0.7);
+}
+.booting .lever {
+  transform: rotate(-24deg);
+}
+
+/* The chip */
+.pkg2 {
+  position: relative;
+  padding: 8px 20px 8px;
+  border-radius: 9px;
+  background:
+    radial-gradient(ellipse 70% 40% at 35% 0%, rgba(255, 255, 255, 0.1), transparent 70%),
+    linear-gradient(180deg, #24262c, #15161a 35%, #0d0e11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -3px 0 #000,
+    0 46px 60px rgba(0, 0, 0, 0.85);
+  /* Held above the socket until it is dropped in. */
+  transform: translateY(-34px) scale(1.035);
+  transition:
+    transform 0.14s cubic-bezier(0.5, 0, 1, 0.6),
+    box-shadow 0.14s;
+  animation: chip-arrive 0.45s ease-out both;
+}
+.pkg2.seated {
+  transform: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -3px 0 #000,
+    0 14px 24px rgba(0, 0, 0, 0.8);
+}
+@keyframes chip-arrive {
+  from {
+    opacity: 0;
+    translate: 0 -70px;
+  }
+}
+.pins {
+  position: absolute;
+  left: 34px;
+  right: 34px;
+  height: 22px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 4px,
+    var(--gold-lo) 4px 6px,
+    var(--gold) 6px 12px,
+    var(--gold-hi) 12px 14px,
+    var(--gold-lo) 14px 16px,
+    transparent 16px 20.6px
+  );
+}
+.pins.top {
+  top: -22px;
+  border-radius: 3px 3px 0 0;
+}
+.pins.bot {
+  bottom: -22px;
+  border-radius: 0 0 3px 3px;
+  filter: brightness(0.8);
+}
+.etch {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin: 2px 4px 6px;
+  color: rgba(214, 220, 228, 0.62);
+  font: 600 0.82rem var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.etch b {
+  font: 700 1.5rem var(--legend);
+  letter-spacing: 0.16em;
+  color: rgba(236, 240, 246, 0.82);
+}
+.etch span {
+  margin-left: auto;
+}
+.etch.foot {
+  margin: 4px 4px 0;
+  font-size: 0.66rem;
+  opacity: 0.8;
+}
+.etch.foot span {
+  margin-left: 0;
+}
+/* The lid is off: a gold seal ring around the bare die. */
+.cavity {
+  position: relative;
+  padding: 10px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--gold-hi), var(--gold) 30%, var(--gold-lo) 70%, var(--gold));
+  box-shadow:
+    0 0 0 1px #3d2f10,
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4),
+    0 0 26px rgba(255, 200, 110, 0.14);
+}
+.die2 {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  border-radius: 3px;
+  background: #030507;
+  box-shadow: inset 0 3px 12px #000;
+}
+.die2.bare {
+  grid-template-columns: minmax(0, 1fr);
+}
+.die2-canvas {
+  min-width: 0;
+}
+.die2-canvas canvas {
+  display: block;
+  touch-action: manipulation;
+}
+.row-keys {
+  display: grid;
+  padding-inline: 3px;
+}
+.row-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #6f8a93;
+  font: 600 0.75rem var(--mono);
+  min-height: 0;
+}
+.row-slot.locked {
+  color: var(--lock);
+}
+.row-slot .lock-glyph {
+  width: 9px;
+  height: 11px;
+  flex: none;
+}
+/* A key you can press: a raised gold pad. Lit amber once it is in the pattern. */
+.row-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  height: calc(100% - 2px);
+  padding: 0 2px;
+  border: 1px solid var(--gold-lo);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #4a3a14, #2a2009);
+  color: var(--gold-hi);
+  font: 600 0.75rem var(--mono);
+  cursor: pointer;
+  box-shadow:
+    0 2px 0 #120d02,
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  animation: key-invite 2.4s ease-in-out infinite;
+}
+@keyframes key-invite {
+  50% {
+    box-shadow:
+      0 2px 0 #120d02,
+      inset 0 1px 0 rgba(255, 255, 255, 0.25),
+      0 0 12px rgba(255, 181, 71, 0.7);
+  }
+}
+.row-key:hover {
+  background: linear-gradient(180deg, #6a5320, #3a2c0c);
+}
+.row-key.in-pattern {
+  border-color: var(--amber);
+  background: radial-gradient(circle at 50% 30%, #ffe0a3, var(--amber) 60%, #b9690a);
+  color: #2a1700;
+  box-shadow:
+    0 0 14px rgba(255, 181, 71, 0.8),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.25);
+  animation: none;
+}
+.is-live .row-key {
+  animation: none;
+}
+
+/* The probe */
+.probe {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.needle {
+  position: absolute;
+  left: 0;
+  top: -2px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #f1f3f6, #8d939c 60%, #5c626b);
+  box-shadow: 4px 6px 4px rgba(0, 0, 0, 0.45);
+  transform-origin: 0 50%;
+  transition: transform 0.34s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.needle::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 12px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--danger);
+}
+.positioner {
+  position: absolute;
+  left: -30px;
+  top: -24px;
+  width: 60px;
+  height: 30px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #8d939c, #f1f3f6 50%, #6c727b);
+  border: 1px solid #2c2f35;
+  box-shadow: 0 6px 8px rgba(0, 0, 0, 0.6);
+}
+.positioner::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  top: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #9aa0a9 18%, #22252b 22%);
+  border: 2px solid #9aa0a9;
+}
+.probe-tag {
+  position: absolute;
+  left: 38px;
+  top: -24px;
+  font-size: 0.8rem;
+  transform: rotate(-4deg);
+  transition: opacity 0.25s;
+}
+.probe.parked .probe-tag {
+  opacity: 0;
+}
+
+/* The rack of instruments */
+.rack {
+  grid-area: rack;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.scope-tube {
+  aspect-ratio: 4 / 3;
+}
+.scope-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 4px 0;
+}
+.scope-foot .dymo {
+  margin-left: auto;
+  transform: rotate(2deg);
+}
+.counters {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 12px;
+}
+.counters .legend {
+  padding-left: 2px;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+}
+/* The last ticks before a refresh wipes progress */
+.counters .pulse .window {
+  animation: led-alarm 0.3s steps(2) infinite;
+}
+.counters .pulse .legend {
+  color: #8a1a10;
+}
+
+.intercom {
+  display: grid;
+  grid-template-columns: minmax(84px, 42%) 1fr;
+  gap: 4px 12px;
+  padding-bottom: 20px;
+}
+.face-tube {
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.face-tube.off .face-lines {
+  opacity: 0;
+}
+.face-lines {
+  stroke: var(--phosphor);
+  transition: opacity 0.3s;
+}
+.intercom-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 12px;
+}
+.intercom-side .dymo {
+  transform: rotate(-2deg);
+}
+.grille {
+  width: 100%;
+  height: 40px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(0deg, #22211d 0 5px, #8a8371 5px 9px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.tape-skip {
+  font: 700 0.72rem var(--legend);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--enamel-ink);
+  background: none;
+  border: none;
+  padding: 2px 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tape-slot {
+  grid-column: 1 / -1;
+  height: 10px;
+  margin: 4px 2px 0;
+  border-radius: 5px;
+  background: #0c0c0b;
+  box-shadow:
+    inset 0 2px 3px #000,
+    0 1px 0 rgba(255, 255, 255, 0.4);
+}
+/* Paper tape feeding out of the slot. The newest line is at the bottom. */
+.tape {
+  grid-column: 1 / -1;
+  position: relative;
+  margin: -6px 10px -34px;
+  padding: 10px 12px 16px;
+  min-height: 3.2em;
+  background: linear-gradient(180deg, #d8d0b6 0, #fbf6e6 12px, #efe7cf);
+  color: #1a1a18;
+  font: 500 0.86rem/1.45 var(--mono);
+  box-shadow: 0 10px 16px rgba(0, 0, 0, 0.6);
+  transform: rotate(-1.2deg);
+  --tooth: 7px;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - var(--tooth)),
+    95% 100%,
+    90% calc(100% - var(--tooth)),
+    85% 100%,
+    80% calc(100% - var(--tooth)),
+    75% 100%,
+    70% calc(100% - var(--tooth)),
+    65% 100%,
+    60% calc(100% - var(--tooth)),
+    55% 100%,
+    50% calc(100% - var(--tooth)),
+    45% 100%,
+    40% calc(100% - var(--tooth)),
+    35% 100%,
+    30% calc(100% - var(--tooth)),
+    25% 100%,
+    20% calc(100% - var(--tooth)),
+    15% 100%,
+    10% calc(100% - var(--tooth)),
+    5% 100%,
+    0 calc(100% - var(--tooth))
+  );
+}
+.tape p {
+  margin: 0 0 3px;
+}
+.tape p.old {
+  color: #8f8a7a;
+}
+.tape p.react {
+  font-weight: 600;
+}
+.tape p:nth-last-child(n + 4) {
+  display: none;
+}
+.tape-cursor {
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  margin: 0 -0.55em 0 1px;
+  background: #1a1a18;
+  vertical-align: -0.15em;
+  animation: cursor-blink 0.5s steps(1) infinite;
+}
+
+/* The control deck: brushed aluminium */
+.deck {
+  grid-area: deck;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 10px 28px 12px;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #a9aeb6, #7d838c 55%, #5d626a);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.35),
+    0 16px 26px rgba(0, 0, 0, 0.75);
+}
+.deck .screw {
+  width: 12px;
+  height: 12px;
+}
+.deck .screw::after {
+  top: 5px;
+}
+.engrave {
+  margin: 0;
+  color: #14161a;
+  font: 700 0.8rem var(--legend);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.deck-pattern h3 {
+  margin-bottom: 5px;
+}
+.jacks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  list-style: none;
+}
+.jacks .chip {
+  display: block;
+}
+.jack {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #0c0d10, #1b1d22);
+  box-shadow:
+    inset 0 3px 6px #000,
+    0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.jack.lit {
+  background: radial-gradient(circle at 50% 40%, #ffe0a3, var(--amber) 55%, #b9690a);
+  box-shadow:
+    0 0 18px rgba(255, 181, 71, 0.6),
+    inset 0 -4px 6px rgba(0, 0, 0, 0.25),
+    0 1px 0 rgba(255, 255, 255, 0.5);
+  color: #2a1700;
+  font: 700 1.7rem var(--legend);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.chip.active .jack.lit {
+  background: radial-gradient(circle at 50% 40%, #fff, #ffd486 50%, var(--amber));
+  box-shadow:
+    0 0 26px rgba(255, 220, 150, 0.95),
+    inset 0 -4px 6px rgba(0, 0, 0, 0.2);
+}
+.loop-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #14161a;
+}
+.loop-mark svg {
+  width: 48px;
+  height: 36px;
+}
+.deck-hint {
+  margin: 6px 0 0;
+  color: #14161a;
+  font: 500 0.78rem var(--mono);
+}
+.deck-keys {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* The big one. Dark until there is a pattern to run, lit while it can be pressed. */
+.runbtn {
+  min-width: 150px;
+  height: 60px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 30%, #ffe9bd, var(--amber) 50%, #c9770f);
+  box-shadow:
+    0 0 30px rgba(255, 181, 71, 0.55),
+    0 6px 0 #6b3d05,
+    0 10px 14px rgba(0, 0, 0, 0.6),
+    inset 0 2px 0 rgba(255, 255, 255, 0.7);
+  color: #2a1700;
+  font: 700 1.8rem var(--legend);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    transform 0.05s,
+    box-shadow 0.05s;
+  animation: run-ready 1.6s ease-in-out infinite;
+}
+@keyframes run-ready {
+  50% {
+    filter: brightness(1.14);
+  }
+}
+.runbtn:active:not(:disabled),
+.runbtn.is-running {
+  transform: translateY(4px);
+  box-shadow:
+    0 0 34px rgba(255, 200, 110, 0.75),
+    0 2px 0 #6b3d05,
+    0 4px 8px rgba(0, 0, 0, 0.6),
+    inset 0 2px 0 rgba(255, 255, 255, 0.7);
+}
+.runbtn.is-running {
+  animation: none;
+}
+.runbtn:disabled {
+  background: linear-gradient(180deg, #5c4a2a, #3a2f1b);
+  box-shadow:
+    0 6px 0 #1c1508,
+    0 10px 14px rgba(0, 0, 0, 0.6),
+    inset 0 2px 0 rgba(255, 255, 255, 0.18);
+  color: #c9b98f;
+  cursor: not-allowed;
+  animation: none;
+}
+.keybtn {
+  height: 48px;
+  padding: 0 12px;
+  white-space: nowrap;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #3b3e45, #1b1d21);
+  box-shadow:
+    0 5px 0 #08090a,
+    0 9px 12px rgba(0, 0, 0, 0.6),
+    inset 0 2px 0 rgba(255, 255, 255, 0.25);
+  color: #e9e6dc;
+  font: 700 1.05rem var(--legend);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.05s;
+}
+.keybtn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    0 1px 0 #08090a,
+    inset 0 2px 0 rgba(255, 255, 255, 0.25);
+}
+.keybtn:disabled {
+  color: #8d8a82;
+  cursor: not-allowed;
+}
+.runbtn:focus-visible,
+.keybtn:focus-visible,
+.jack.lit:focus-visible,
+.row-key:focus-visible,
+.toggle:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.deck-side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.fader {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+}
+.fader .engrave {
+  grid-column: 1 / -1;
+}
+.fader input {
+  width: 96px;
+  accent-color: #14161a;
+}
+.fader output {
+  min-width: 3.4em;
+  color: #14161a;
+  font: 600 0.8rem var(--mono);
+}
+.toggle {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.toggle-track {
+  position: relative;
+  width: 26px;
+  height: 40px;
+  border-radius: 13px;
+  background: #101114;
+  box-shadow:
+    inset 0 3px 5px #000,
+    0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.toggle-track i {
+  position: absolute;
+  left: 3px;
+  top: -3px;
+  width: 20px;
+  height: 26px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f4f4f1, #9da0a6);
+  box-shadow: 0 4px 5px rgba(0, 0, 0, 0.6);
+  transition: top 0.12s;
+}
+.toggle[aria-checked='false'] .toggle-track i {
+  top: 17px;
+}
+.toggle .state {
+  color: #14161a;
+  font: 600 0.75rem var(--mono);
+}
+
+/* ------------------------------------------------------- the result sheet */
+
+.sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet-layer);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 40%, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.8));
+  animation: layer-in 0.3s ease-out both;
+}
+@keyframes layer-in {
+  from {
+    opacity: 0;
+  }
+}
+.result-sheet {
+  position: relative;
+  width: min(620px, 100%);
+  padding: 14px;
+  transform: rotate(-0.8deg);
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(0, 0, 0, 0.3);
+  animation: sheet-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(-70vh) rotate(-9deg);
+  }
+}
+.result-sheet.thud {
+  animation: sheet-thud 0.22s linear 1;
+}
+@keyframes sheet-thud {
+  20% {
+    transform: rotate(-0.8deg) translate(5px, 6px) scale(0.985);
+  }
+  45% {
+    transform: rotate(-0.8deg) translate(-3px, -2px);
+  }
+  70% {
+    transform: rotate(-0.8deg) translate(2px, 1px);
+  }
+}
+.sheet-frame {
+  position: relative;
+  padding: 16px 20px 18px;
+  border: 2.5px solid var(--paper-ink);
+  outline: 1px solid var(--paper-ink);
+  outline-offset: 4px;
+}
+.sheet-vendor {
+  margin: 0 0 2px;
+  font: 700 1.7rem/1 var(--legend);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sheet-head {
+  padding-bottom: 10px;
+  border-bottom: 2.5px solid var(--paper-ink);
+}
+.result-sheet .stamp {
+  position: absolute;
+  right: 4px;
+  top: 78px;
+  transform: rotate(-9deg);
+  z-index: 2;
+  animation: stamp-slam 0.2s cubic-bezier(0.5, 0, 1, 0.4) both;
+}
+@keyframes stamp-slam {
+  from {
+    opacity: 0;
+    transform: rotate(-22deg) scale(3.2);
+  }
+}
+.sheet-table {
+  margin: 14px 0 0;
+  /* The stamp lands to the right of this. */
+  min-height: 74px;
+  border-collapse: collapse;
+  font: 400 0.9rem var(--mono);
+}
+.sheet-table th {
+  padding: 3px 18px 3px 0;
+  text-align: left;
+  color: var(--paper-soft);
+  font: 700 0.75rem var(--legend);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.sheet-table td {
+  padding: 3px 0;
+  font-weight: 600;
+}
+.sheet-stars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 16px 0 4px;
+  padding: 10px 0 8px;
+  border-block: 1.5px solid var(--paper-ink);
+  list-style: none;
+}
+.sheet-stars li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.sheet-stars .star {
+  font-size: 3.2rem;
+  line-height: 1;
+  color: var(--stamp-red);
+}
+.sheet-stars .got .star {
+  animation: star-land 0.26s cubic-bezier(0.4, 0, 0.9, 0.5) both;
+}
+@keyframes star-land {
+  from {
+    opacity: 0;
+    transform: scale(3.4) rotate(-50deg);
+  }
+  80% {
+    transform: scale(0.9);
+  }
+}
+.sheet-stars .missed .star {
+  color: var(--paper-soft);
+  opacity: 0.55;
+}
+.star-label {
+  color: var(--paper-soft);
+  font: 700 0.72rem/1.25 var(--legend);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.sheet-stars .got .star-label {
+  color: var(--paper-ink);
+}
+.sheet-reason {
+  margin: 34px 0 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--paper-ink);
+  font: 600 0.92rem/1.5 var(--mono);
+}
+.sheet-h {
+  margin: 14px 0 4px;
+  color: var(--paper-ink);
+  font: 700 0.85rem var(--legend);
+  letter-spacing: 0.16em;
+}
+.sheet-body {
+  margin: 0;
+  font: 400 0.88rem/1.5 var(--mono);
+}
+.sheet-note {
+  display: block;
+  margin: 14px 0 0;
+  font-size: 1.5rem;
+  line-height: 1.1;
+  transform: rotate(-1.2deg);
+}
+.sheet-note .sig {
+  margin-left: 8px;
+  font-size: 1.8rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+/* ------------------------------------------- tutorial cards on the bench */
+
+/* The coach is an index card in the manual's hand, propped in the rack under the handler. */
+.bench .coach {
+  position: relative;
+  margin-top: 22px;
+  z-index: var(--z-sheet);
+  padding: 14px 18px 14px;
+  border: none;
+  border-radius: 2px;
+  border-top: 5px solid var(--stamp-red);
+  background: linear-gradient(180deg, var(--paper), var(--paper-lo));
+  color: var(--paper-ink);
+  transform: rotate(0.8deg);
+}
+.bench .coach::before {
+  display: none;
+}
+.bench .coach-step {
+  color: var(--paper-soft);
+  font: 700 0.72rem var(--legend);
+}
+.bench .pips i {
+  background: #b9ae90;
+}
+.bench .pips i.on {
+  background: var(--stamp-red);
+}
+.bench .coach h3 {
+  color: var(--paper-ink);
+  font: 700 1.7rem/1.05 var(--legend);
+}
+.bench .coach p,
+.bench .coach .live {
+  color: var(--paper-ink);
+}
+.bench .coach .link-btn {
+  color: var(--pencil);
+}
+.bench .coach .btn.primary {
+  min-height: 44px;
+  border: 2.5px solid var(--stamp-red);
+  border-radius: 0;
+  background: var(--stamp-red);
+  color: #fff6ea;
+  font: 700 1.05rem var(--legend);
+  letter-spacing: 0.2em;
+  box-shadow: 4px 4px 0 var(--paper-ink);
+}
+.bench .coach-wait {
+  color: var(--paper-soft);
+}
+.bench .keycap {
+  color: inherit;
+}
+/* Fewer dials while the tutorial is teaching, and room for its card. */
+.bench.tutorial-on .scope-foot {
+  display: none;
+}
+/* The handler keeps talking while the tutorial points at things. */
+.bench.tutorial-on .intercom {
+  z-index: var(--z-lit);
+}
+
+/* ---------------------------------------------------------- title screen */
+
+.title2 {
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+/* Attract mode: a chip under attack, lying on the bench behind the logo. */
+.attract {
+  position: absolute;
+  left: 50%;
+  bottom: -2%;
+  width: min(1500px, 170vw);
+  transform: translateX(-50%) perspective(1000px) rotateX(54deg);
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+.attract .pkg2 {
+  animation: none;
+  transform: none;
+}
+.attract-fade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 46% at 50% 44%, rgba(8, 14, 13, 0.72), transparent 100%),
+    linear-gradient(180deg, #0c1513 0, rgba(12, 21, 19, 0.88) 22%, rgba(12, 21, 19, 0) 56%, rgba(0, 0, 0, 0.2) 100%);
+}
+.title2-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(18px, 6vh, 64px) 20px 20px;
+  text-align: center;
+  outline: none;
+}
+.title2-main .dymo {
+  transform: rotate(-1deg);
+  font-size: 0.85rem;
+}
+.logo-canvas {
+  display: block;
+  width: min(1120px, 100%);
+  margin: clamp(14px, 3.5vh, 34px) 0 0;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.7));
+}
+.title2 .pitch {
+  margin: clamp(12px, 2.5vh, 24px) 0 clamp(16px, 3vh, 30px);
+  color: #f1ead6;
+  font: 500 clamp(1rem, 1.7vw, 1.3rem) var(--mono);
+  text-shadow: 0 2px 10px #000;
+}
+/* The menu is a small control deck. */
+.title-deck {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 12px 14px;
+  align-items: center;
+  padding: 18px 26px 16px;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #a9aeb6, #7d838c 55%, #5d626a);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.35),
+    0 20px 34px rgba(0, 0, 0, 0.8);
+}
+.title-deck .runbtn {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.title-deck small {
+  font: 600 0.75rem var(--mono);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  opacity: 0.8;
+}
+.title-deck .keybtn {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  height: 54px;
+  min-width: 150px;
+  text-align: left;
+}
+.title-deck .keybtn small {
+  color: #b9b6ac;
+}
+.title-deck .toggle {
+  grid-column: 1 / -1;
+  grid-auto-flow: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+.title-deck .toggle-track {
+  width: 46px;
+  height: 22px;
+}
+.title-deck .toggle-track i {
+  top: -2px;
+  left: 22px;
+  width: 26px;
+  height: 26px;
+  transition: left 0.12s;
+}
+.title-deck .toggle[aria-checked='false'] .toggle-track i {
+  top: -2px;
+  left: -2px;
+}
+.title2 .menu-links a {
+  color: #d8d2c0;
+}
+.title2-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px 14px;
+  color: #b7b2a2;
+  font-size: 0.78rem;
+}
+.title-parity {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+}
+.title-parity .face-tube {
+  width: 76px;
+  margin: 6px;
+  flex: none;
+}
+.title-parity .tape {
+  margin: 0 0 8px -4px;
+  max-width: 420px;
+  min-height: 0;
+  padding: 8px 14px 12px;
+  text-align: left;
+}
+.title-parity .unit {
+  padding: 4px;
+  border-radius: 50%;
+}
+
+/* How to play is a page of the manual. */
+.howto {
+  border: none;
+  border-radius: 2px;
+  border-top: 5px solid var(--stamp-red);
+  background: linear-gradient(180deg, var(--paper), var(--paper-lo));
+  color: var(--paper-ink);
+}
+.howto h2 {
+  color: var(--paper-ink);
+  font: 700 1.9rem var(--legend);
+}
+.howto li p,
+.howto .keys {
+  color: var(--paper-soft);
+}
+.howto li strong {
+  color: var(--paper-ink);
+}
+.howto kbd {
+  background: none;
+  border-color: var(--paper-soft);
+  color: var(--paper-ink);
+}
+.howto .btn {
+  border: 2.5px solid var(--paper-ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font: 700 1rem var(--legend);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  box-shadow: 4px 4px 0 var(--paper-ink);
+}
+.howto .btn.primary {
+  background: var(--stamp-red);
+  border-color: var(--stamp-red);
+  color: #fff6ea;
+}
+
+/* ---------------------------------------------------------------- phone */
+
+@media (max-width: 980px) {
+  .bench {
+    padding: 8px 10px 0;
+    gap: 8px;
+  }
+  .bench-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'board'
+      'rack'
+      'deck';
+    gap: 10px;
+  }
+  .bench-top {
+    gap: 8px;
+  }
+  .bench-top .plate,
+  .slip .manual-head {
+    display: none;
+  }
+  .bench-top .back {
+    font-size: 0.8rem;
+    padding: 3px 8px 2px;
+  }
+  .slip {
+    padding: 5px 10px 6px;
+  }
+  .slip-title {
+    font-size: 0.8rem;
+  }
+  .slip-goal {
+    font-size: 0.74rem;
+  }
+  .board {
+    padding: 8px 8px 14px;
+  }
+  .board .screw,
+  .lever,
+  .etch.foot,
+  .board-strip > .silkscreen,
+  .mote {
+    display: none;
+  }
+  .board-strip {
+    margin: 0 2px 8px;
+    justify-content: center;
+  }
+  .lockled .window {
+    width: 128px;
+    padding: 5px 7px 3px;
+  }
+  .socket {
+    padding: 20px 6px;
+  }
+  .socket::before,
+  .socket::after {
+    left: 14px;
+    right: 14px;
+    height: 9px;
+    top: 5px;
+  }
+  .socket::after {
+    top: auto;
+    bottom: 5px;
+  }
+  .pkg2 {
+    padding: 5px 6px;
+  }
+  .pins {
+    left: 14px;
+    right: 14px;
+    height: 14px;
+  }
+  .pins.top {
+    top: -14px;
+  }
+  .pins.bot {
+    bottom: -14px;
+  }
+  .etch {
+    gap: 8px;
+    margin: 0 2px 4px;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+  }
+  .etch b {
+    font-size: 1rem;
+    letter-spacing: 0.1em;
+  }
+  .cavity {
+    padding: 5px;
+  }
+  .die2 {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+  .row-slot,
+  .row-key {
+    font-size: 0.66rem;
+  }
+  .row-slot .lock-glyph {
+    width: 7px;
+    height: 9px;
+  }
+  .positioner {
+    transform: scale(0.7);
+    transform-origin: 50% 100%;
+  }
+  .probe-tag {
+    display: none;
+  }
+  /* Scope and counters side by side, the handler across the full width under them. */
+  .rack {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .unit {
+    padding: 8px 8px 10px;
+  }
+  .scope .legend {
+    font-size: 0.72rem;
+    margin-bottom: 2px;
+  }
+  .scope-foot {
+    display: none;
+  }
+  .scope-tube {
+    aspect-ratio: 16 / 10;
+    margin: 6px;
+  }
+  .counters {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    align-content: center;
+  }
+  .intercom {
+    grid-column: 1 / -1;
+    grid-template-columns: 64px 1fr;
+    padding-bottom: 8px;
+  }
+  .intercom .face-tube {
+    margin: 5px;
+  }
+  .intercom-side {
+    flex-direction: row;
+    align-items: center;
+    padding-top: 0;
+    position: absolute;
+    right: 10px;
+    top: 6px;
+  }
+  .intercom-side .grille,
+  .intercom-side .lamp-row,
+  .tape-slot {
+    display: none;
+  }
+  .tape {
+    grid-column: 2;
+    margin: 18px 4px 0 0;
+    padding: 6px 10px 12px;
+    font-size: 0.78rem;
+    transform: none;
+  }
+  .tape p:nth-last-child(n + 2) {
+    display: none;
+  }
+  /* The deck stays under the thumb. */
+  .deck {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 0 -10px;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+    border-radius: 12px 12px 0 0;
+  }
+  .deck .screw {
+    display: none;
+  }
+  .deck-pattern {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .deck-pattern h3 {
+    margin: 0;
+  }
+  .jack {
+    width: 40px;
+    height: 40px;
+  }
+  .jack.lit {
+    font-size: 1.3rem;
+  }
+  .loop-mark .engrave {
+    display: none;
+  }
+  .loop-mark svg {
+    width: 36px;
+    height: 28px;
+  }
+  .deck-hint {
+    margin: 0;
+    flex-basis: 100%;
+  }
+  .deck-keys {
+    gap: 8px;
+  }
+  .runbtn {
+    flex: 1 1 130px;
+    min-width: 0;
+    height: 54px;
+    font-size: 1.5rem;
+  }
+  .keybtn {
+    min-width: 0;
+    height: 46px;
+    padding: 0 10px;
+    font-size: 0.9rem;
+    letter-spacing: 0.1em;
+  }
+  .deck-side {
+    justify-content: space-between;
+  }
+  .fader input {
+    width: 150px;
+  }
+  .toggle {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .toggle-track {
+    width: 22px;
+    height: 30px;
+  }
+  .toggle-track i {
+    width: 16px;
+    height: 20px;
+  }
+  .toggle[aria-checked='false'] .toggle-track i {
+    top: 12px;
+  }
+
+  /* In the tutorial the card is a bottom sheet, so the deck goes back into the page. */
+  .bench.tutorial-on {
+    padding-bottom: 230px;
+  }
+  .bench.tutorial-on .deck {
+    position: relative;
+  }
+  .bench .coach {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    transform: none;
+    padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6);
+  }
+  .result-sheet .stamp {
+    top: 96px;
+    font-size: 2.5rem;
+  }
+  .sheet-vendor {
+    font-size: 1.3rem;
+  }
+  .sheet-stars .star {
+    font-size: 2.4rem;
+  }
+  .sheet-frame {
+    padding: 12px 12px 14px;
+  }
+  .title-deck {
+    padding: 14px 14px 12px;
+    width: 100%;
+    max-width: 380px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .title-deck .runbtn,
+  .title-deck .keybtn {
+    min-width: 0;
+  }
+  .title2-foot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .title-parity .face-tube {
+    width: 56px;
+  }
+  .attract {
+    width: 170vw;
+    bottom: -2%;
+  }
+}

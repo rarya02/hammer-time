@@ -45,8 +45,18 @@
   --crt-rule: #1f3a2c;
   --crt-dim: #8fd9ae;
 
-  --display: 'Chakra Petch', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+  /*
+   * One type system for the whole game, three voices:
+   *   --legend  everything printed or engraved by a machine: panel legends, label tape,
+   *             chip markings, manual headings, stamps
+   *   --mono    data and running text: readouts, paper tape, manual body
+   *   --hand    the handler's own hand: pencil notes, the signature
+   * Numbers on instruments are drawn seven segment digits, not a typeface.
+   */
+  --legend: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --hand: 'Caveat', 'Bradley Hand', 'Segoe Print', cursive;
+  --display: var(--legend);
 
   --radius: 5px;
   --focus: var(--ink);
