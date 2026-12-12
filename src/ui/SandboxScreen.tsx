@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { DEFAULT_CONFIG, Simulation, type DefenseSpec, type SimConfig } from '../sim';
+import { SANDBOX_PRESETS, SANDBOX_START, type SandboxPreset } from '../levels';
+import { Simulation, type DefenseSpec, type SimConfig } from '../sim';
 import { Announcer } from './Announcer';
 import { Controls } from './Controls';
 import { DefenseControls, Slider } from './DefenseControls';
@@ -11,26 +12,10 @@ import { StatsPanel } from './StatsPanel';
 import { useController } from './useController';
 import { useShortcuts } from './useShortcuts';
 
-const START: SimConfig = {
-  ...DEFAULT_CONFIG,
-  seed: 2026,
-  thresholds: { ...DEFAULT_CONFIG.thresholds, weakFraction: 0.03 },
-};
-
-function presets(rows: number): { name: string; pattern: number[] }[] {
-  const v = Math.floor(rows / 2);
-  const clamp = (rs: number[]) => rs.filter((r) => r >= 0 && r < rows);
-  return [
-    { name: 'Single-sided', pattern: clamp([v - 1]) },
-    { name: 'Double-sided', pattern: clamp([v - 1, v + 1]) },
-    { name: 'Many-sided', pattern: clamp([v - 1, v + 1, v - 5, v + 5, v + 3]) },
-    { name: 'Half-Double', pattern: clamp([v - 2, v + 2]) },
-  ];
-}
-
 export function SandboxScreen() {
-  const [config, setConfig] = useState<SimConfig>(START);
+  const [config, setConfig] = useState<SimConfig>(SANDBOX_START);
   const [spec, setSpec] = useState<DefenseSpec>({ id: 'none' });
+  const [preset, setPreset] = useState<SandboxPreset | null>(null);
   const factory = useCallback(() => new Simulation(config, spec), [config, spec]);
   const c = useController(factory, { budget: null, maxPatternLength: 16 }, 'sandbox');
   const allRows = useMemo(() => Array.from({ length: config.rows }, (_, r) => r), [config.rows]);
@@ -39,6 +24,14 @@ export function SandboxScreen() {
     c.rebuild(factory);
     c.setPattern(c.pattern.filter((r) => r < config.rows));
   }, [c, factory, config.rows]);
+
+  const loadPreset = (p: SandboxPreset) => {
+    setConfig(p.config);
+    setSpec(p.defense);
+    setPreset(p);
+    c.setPattern(p.pattern);
+    c.reset();
+  };
 
   useShortcuts({
     ' ': () => c.toggle(),
@@ -67,14 +60,27 @@ export function SandboxScreen() {
         <div className="play-main">
           <MemoryGrid controller={c} attackerRows={allRows} onRowPick={(r) => c.addRow(r)} />
           <PatternBar controller={c} />
-          <div className="presets" role="group" aria-label="Pattern presets">
-            <span className="muted small">Presets:</span>
-            {presets(config.rows).map((p) => (
-              <button key={p.name} type="button" className="btn small" onClick={() => c.setPattern(p.pattern)}>
-                {p.name}
-              </button>
-            ))}
-          </div>
+          <section className="panel presets-panel" aria-label="Presets">
+            <div className="presets" role="group" aria-label="Load a preset">
+              <span className="muted small">Presets:</span>
+              {SANDBOX_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`btn small ${preset?.id === p.id ? 'selected' : ''}`}
+                  aria-pressed={preset?.id === p.id}
+                  onClick={() => loadPreset(p)}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            <p className="small" aria-live="polite">
+              {preset
+                ? preset.description
+                : 'A preset loads a chip, a defense and a pattern that show one effect. Press Run after loading.'}
+            </p>
+          </section>
           <Controls controller={c} />
           <StatsPanel controller={c} />
         </div>
@@ -138,7 +144,15 @@ export function SandboxScreen() {
               <Slider id="sb-wmin" label="Weak min" min={0.05} max={1} step={0.05} value={config.thresholds.weakMin} format={(v) => v.toFixed(2)} onChange={(v) => setT('weakMin', Math.min(v, config.thresholds.weakMax))} />
               <Slider id="sb-wmax" label="Weak max" min={0.05} max={1} step={0.05} value={config.thresholds.weakMax} format={(v) => v.toFixed(2)} onChange={(v) => setT('weakMax', Math.max(v, config.thresholds.weakMin))} />
             </fieldset>
-            <button type="button" className="link-btn" onClick={() => { setConfig(START); setSpec({ id: 'none' }); }}>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setConfig(SANDBOX_START);
+                setSpec({ id: 'none' });
+                setPreset(null);
+              }}
+            >
               Restore defaults
             </button>
           </section>
