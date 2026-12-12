@@ -106,6 +106,14 @@ export class DieFx {
   /** Set by the owner: ticks per second, so fast runs can blur. */
   speed = 12;
   reduced = false;
+  /** Pre-drawn rows of empty wells and glass, for the current size. */
+  strips: Strips | null = null;
+  /** Reused buffers for batching liquid by shade. */
+  batch = {
+    shade: Array.from({ length: TEAL.length }, () => [] as number[]),
+    deep: Array.from({ length: TEAL_DEEP.length }, () => [] as number[]),
+    menisc: [] as number[],
+  };
 
   constructor(rows: number, cols: number) {
     this.rows = rows;
@@ -234,6 +242,73 @@ export class DieFx {
   }
 }
 
+const snap = (v: number, dpr: number) => Math.round(v * dpr) / dpr;
+
+/** Fill many rectangles grouped by color, so the color is set once per group, not once per cell. */
+function fillBatch(ctx: CanvasRenderingContext2D, batches: number[][], colors: readonly string[]): void {
+  for (let b = 0; b < batches.length; b++) {
+    const rects = batches[b];
+    if (rects.length === 0) continue;
+    ctx.fillStyle = colors[b];
+    for (let i = 0; i < rects.length; i += 4) ctx.fillRect(rects[i], rects[i + 1], rects[i + 2], rects[i + 3]);
+  }
+}
+
+interface Strips {
+  key: string;
+  well: CanvasImageSource;
+  hot: CanvasImageSource;
+  glass: CanvasImageSource | null;
+  glassHot: CanvasImageSource | null;
+}
+
+/**
+ * One row of empty wells, and one row of glass highlights, drawn once for
+ * the current size and stretched onto every row each frame. Their content
+ * never changes, so there is no reason to draw them cell by cell.
+ */
+function rowStrips(fx: DieFx, g: DieGeometry, cols: number, dpr: number, showGlass: boolean): Strips {
+  const key = `${g.width}|${g.cellH}|${cols}|${dpr}|${showGlass}`;
+  if (fx.strips && fx.strips.key === key) return fx.strips;
+  const h0 = g.cellH - g.gap;
+  const w = g.cellW - g.gap;
+  const make = (paint: (c: CanvasRenderingContext2D) => void): CanvasImageSource => {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(g.width * dpr));
+    canvas.height = Math.max(1, Math.round(h0 * dpr));
+    const c = canvas.getContext('2d');
+    if (c) {
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      paint(c);
+    }
+    return canvas;
+  };
+  const wells = (bg: string, rim: string) => (c: CanvasRenderingContext2D) => {
+    c.fillStyle = bg;
+    c.beginPath();
+    for (let col = 0; col < cols; col++) c.rect(g.pad + col * g.cellW + g.gap / 2, 0, w, h0);
+    c.fill();
+    c.fillStyle = rim;
+    c.beginPath();
+    for (let col = 0; col < cols; col++) c.rect(g.pad + col * g.cellW + g.gap / 2, 0, w, 1);
+    c.fill();
+  };
+  const glass = (alpha: number) => (c: CanvasRenderingContext2D) => {
+    c.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    c.beginPath();
+    for (let col = 0; col < cols; col++) c.rect(g.pad + col * g.cellW + g.gap / 2 + 2, 2, Math.max(1.5, w * 0.11), h0 - 4);
+    c.fill();
+  };
+  fx.strips = {
+    key,
+    well: make(wells(C.well, C.wellRim)),
+    hot: make(wells(C.wellHot, '#5a3508')),
+    glass: showGlass ? make(glass(0.16)) : null,
+    glassHot: showGlass ? make(glass(0.4)) : null,
+  };
+  return fx.strips;
+}
+
 export interface DrawOptions {
   now: number;
   dt: number;
@@ -272,7 +347,25 @@ export function drawDie(ctx: CanvasRenderingContext2D, c: GameController, fx: Di
   const vaultT = (now - fx.vaultAt) / VAULT_MS;
   const vaultOn = !!target && vaultT >= 0 && vaultT < 1;
   const maxDist = Math.hypot(cols, rows * 1.3);
+  const dpr = ctx.getTransform().a || 1;
+  const strips = rowStrips(fx, g, cols, dpr, showGlass);
+  const w = cellW - gap;
+  const h0 = cellH - gap;
 
+  // Liquid is collected per shade and filled in a handful of calls, not one per cell.
+  const shade = fx.batch.shade;
+  const deepB = fx.batch.deep;
+  for (const b of shade) b.length = 0;
+  for (const b of deepB) b.length = 0;
+  const menisc = fx.batch.menisc;
+  menisc.length = 0;
+  // Drawn after the liquid: twinkles, the vault wave, the lock bit's own pale well.
+  const over: (() => void)[] = [];
+  const rowY = new Float32Array(rows);
+  const rowH = new Float32Array(rows);
+  const rowY0 = new Float32Array(rows);
+
+  // Pass 1: every row's wells and liquid.
   for (let r = 0; r < rows; r++) {
     const hot = pattern.has(r);
     const k = strike[r];
@@ -285,10 +378,22 @@ export function drawDie(ctx: CanvasRenderingContext2D, c: GameController, fx: Di
     }
     const squash = reduced ? 0 : hot ? 0.2 * k : 0;
     const y0 = pad + r * cellH + gap / 2 + dy;
-    const h0 = cellH - gap;
     const h = h0 * (1 - squash);
     const y = y0 + (h0 - h) / 2;
-    const w = cellW - gap;
+    rowY[r] = y;
+    rowH[r] = h;
+    rowY0[r] = y0;
+
+    // The empty part of every well stays dark, so the level reads at a glance. Drawn once, stretched per row.
+    // A row that is not squashed lands on whole device pixels, so the copy needs no resampling.
+    if (h === h0) ctx.drawImage(hot ? strips.hot : strips.well, 0, snap(y, dpr), width, h0);
+    else ctx.drawImage(hot ? strips.hot : strips.well, 0, y, width, h);
+
+    let hotColor = '';
+    if (hot) {
+      const white = Math.min(1, k * 0.75 + fx.heat[r] * 0.16);
+      hotColor = `rgb(255, ${Math.round(181 + 60 * white)}, ${Math.round(71 + 150 * white)})`;
+    }
 
     for (let col = 0; col < cols; col++) {
       const i = r * cols + col;
@@ -318,46 +423,42 @@ export function drawDie(ctx: CanvasRenderingContext2D, c: GameController, fx: Di
       if (reduced || Math.abs(want - lvl) < 0.002) lvl = want;
       fx.shown[i] = lvl;
 
-      // The empty part of the well stays dark, so the level reads at a glance.
-      ctx.fillStyle = hot ? C.wellHot : C.well;
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = hot ? '#5a3508' : C.wellRim;
-      ctx.fillRect(x, y, w, 1);
-
       const fh = Math.max(1.5, (h - 2) * lvl);
       const fy = y + h - 1 - fh;
       if (hot) {
-        const white = Math.min(1, k * 0.75 + fx.heat[r] * 0.16);
-        ctx.fillStyle = `rgb(255, ${Math.round(181 + 60 * white)}, ${Math.round(71 + 150 * white)})`;
-        ctx.fillRect(x + 1, fy, w - 2, fh);
-        ctx.fillStyle = 'rgba(190, 96, 8, 0.85)';
-        ctx.fillRect(x + 1, y + h - 1 - Math.min(fh, 3), w - 2, Math.min(fh, 3));
+        // A hot row is one color, so it is filled per row below.
+        continue;
+      }
+      const ph = fx.phase[i];
+      const isLock = !!target && r === target.row && col === target.col;
+      const deep = Math.min(fh, h * 0.34);
+      if (isLock) {
+        over.push(() => {
+          ctx.fillStyle = C.lock;
+          ctx.fillRect(x + 1, fy, w - 2, fh);
+          ctx.fillStyle = '#d8c690';
+          ctx.fillRect(x + 1, y + h - 1 - deep, w - 2, deep);
+          if (lvl < 0.985) {
+            ctx.fillStyle = C.meniscus;
+            ctx.fillRect(x + 1, fy, w - 2, Math.min(2, fh));
+          }
+        });
       } else {
-        const ph = fx.phase[i];
-        const s = reduced ? 6 : Math.round(5.5 + 5.5 * Math.sin(now * 0.0012 + ph));
-        const isLock = !!target && r === target.row && col === target.col;
-        ctx.fillStyle = isLock ? C.lock : TEAL[s];
-        ctx.fillRect(x + 1, fy, w - 2, fh);
+        const sIdx = reduced ? 6 : Math.round(5.5 + 5.5 * Math.sin(now * 0.0012 + ph));
+        shade[sIdx].push(x + 1, fy, w - 2, fh);
         // Deeper liquid toward the bottom of the well.
-        const deep = Math.min(fh, h * 0.34);
-        ctx.fillStyle = isLock ? '#d8c690' : TEAL_DEEP[s];
-        ctx.fillRect(x + 1, y + h - 1 - deep, w - 2, deep);
-        if (lvl < 0.985) {
-          ctx.fillStyle = C.meniscus;
-          ctx.fillRect(x + 1, fy, w - 2, Math.min(2, fh));
-        }
+        deepB[sIdx].push(x + 1, y + h - 1 - deep, w - 2, deep);
+        if (lvl < 0.985) menisc.push(x + 1, fy, w - 2, Math.min(2, fh));
         if (!reduced) {
           // Now and then a cell catches the lamp.
           const tw = Math.sin(now * 0.0009 + ph * 5);
           if (tw > 0.985) {
-            ctx.fillStyle = `rgba(255, 255, 255, ${(tw - 0.985) * 40})`;
-            ctx.fillRect(x + 1, fy, w - 2, Math.min(fh, 3));
+            over.push(() => {
+              ctx.fillStyle = `rgba(255, 255, 255, ${(tw - 0.985) * 40})`;
+              ctx.fillRect(x + 1, fy, w - 2, Math.min(fh, 3));
+            });
           }
         }
-      }
-      if (showGlass) {
-        ctx.fillStyle = hot ? 'rgba(255, 255, 255, 0.4)' : 'rgba(255, 255, 255, 0.16)';
-        ctx.fillRect(x + 2, y + 2, Math.max(1.5, w * 0.11), h - 4);
       }
 
       if (vaultOn) {
@@ -369,12 +470,43 @@ export function drawDie(ctx: CanvasRenderingContext2D, c: GameController, fx: Di
         const trail = d < front ? Math.max(0, 1 - (front - d) / 14) * 0.55 : 0;
         const glow = Math.max(lead, trail) * (1 - vaultT * 0.5);
         if (glow > 0.02) {
-          ctx.fillStyle = `rgba(255, 196, 64, ${Math.min(1, glow * 1.1)})`;
-          ctx.fillRect(x, y - 3 * lead, w, h + 6 * lead);
-          ctx.fillStyle = `rgba(255, 244, 200, ${lead * 0.8})`;
-          ctx.fillRect(x + 1, y + 1 - 3 * lead, w - 2, Math.max(2, h * 0.3));
+          over.push(() => {
+            ctx.fillStyle = `rgba(255, 196, 64, ${Math.min(1, glow * 1.1)})`;
+            ctx.fillRect(x, y - 3 * lead, w, h + 6 * lead);
+            ctx.fillStyle = `rgba(255, 244, 200, ${lead * 0.8})`;
+            ctx.fillRect(x + 1, y + 1 - 3 * lead, w - 2, Math.max(2, h * 0.3));
+          });
         }
       }
+    }
+
+    if (hot) {
+      // A full row of hot liquid with its darker foot, in two fills.
+      ctx.fillStyle = hotColor;
+      for (let col = 0; col < cols; col++) {
+        if (mem.flipped[r * cols + col] !== 1) ctx.fillRect(pad + col * cellW + gap / 2 + 1, y + 1, w - 2, h - 2);
+      }
+      ctx.fillStyle = 'rgba(190, 96, 8, 0.85)';
+      for (let col = 0; col < cols; col++) {
+        if (mem.flipped[r * cols + col] !== 1) ctx.fillRect(pad + col * cellW + gap / 2 + 1, y + h - 4, w - 2, 3);
+      }
+    }
+  }
+
+  fillBatch(ctx, shade, TEAL);
+  fillBatch(ctx, deepB, TEAL_DEEP);
+  if (menisc.length) fillBatch(ctx, [menisc], [C.meniscus]);
+  for (const f of over) f();
+
+  // Pass 2: glass, then what happens on top of each row.
+  for (let r = 0; r < rows; r++) {
+    const hot = pattern.has(r);
+    const k = strike[r];
+    const y = rowY[r];
+    const h = rowH[r];
+    if (strips.glass) {
+      if (h === h0) ctx.drawImage(hot ? strips.glassHot! : strips.glass, 0, snap(y, dpr), width, h0);
+      else ctx.drawImage(hot ? strips.glassHot! : strips.glass, 0, y, width, h);
     }
 
     if (hot && !reduced && (k > 0.02 || blur)) {
@@ -407,7 +539,7 @@ export function drawDie(ctx: CanvasRenderingContext2D, c: GameController, fx: Di
     if (o.hoverRow === r) {
       ctx.strokeStyle = 'rgba(255, 181, 71, 0.85)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(pad - 1, y0 - 1, width - pad * 2 + 2, h0 + 2);
+      ctx.strokeRect(pad - 1, rowY0[r] - 1, width - pad * 2 + 2, h0 + 2);
     }
   }
 

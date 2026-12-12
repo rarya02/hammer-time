@@ -3890,3 +3890,39 @@ a.key {
     display: none;
   }
 }
+
+/* Unearned cards: blank and waiting, but every word still readable. */
+.medal.pending {
+  background: linear-gradient(180deg, #cfc6ab, #bdb393);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
+  border-top-style: dashed;
+}
+.medal.pending .medal-title {
+  color: #3a362d;
+}
+.medal.pending .medal-req {
+  color: #3d392f;
+}
+/* The report's stamp lands in the header's empty corner, clear of the table. */
+.report-stamp {
+  top: 18px;
+}
+/* A long pattern (the sandbox) wraps the deck instead of pushing its controls off the edge. */
+@container (max-width: 820px) {
+  .deck {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .deck-pattern {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .jacks {
+    flex-wrap: wrap;
+  }
+  .deck-side {
+    margin-left: auto;
+  }
+}
