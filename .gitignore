@@ -4,3 +4,8 @@ coverage
 .DS_Store
 *.log
 .vite
+
+# Captures and screenshots are working material, not part of the repo.
+docs/before/
+docs/after/
+docs/mock/*.png
