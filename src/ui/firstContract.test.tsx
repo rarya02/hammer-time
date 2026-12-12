@@ -1,0 +1,259 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { App } from './App';
+
+/**
+ * The title screen and the guided first contract. The canvas is stubbed and
+ * animation frames are driven by hand, so a whole run plays out instantly
+ * and deterministically.
+ */
+
+const frames = new Map<number, FrameRequestCallback>();
+let frameId = 0;
+let clock = 0;
+
+beforeAll(() => {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
+  window.scrollTo = (() => {}) as never;
+  // Give the grid a width and a canvas that accepts any drawing call, so the frame loop runs.
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 640 });
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+    get: (t, k) => (k in t ? t[k] : () => gradient),
+    set: (t, k, v) => {
+      t[k] = v;
+      return true;
+    },
+  });
+  HTMLCanvasElement.prototype.getContext = (() => ctx) as never;
+  window.requestAnimationFrame = (cb) => {
+    frames.set(++frameId, cb);
+    return frameId;
+  };
+  window.cancelAnimationFrame = (id) => void frames.delete(id);
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  window.location.hash = '';
+  frames.clear();
+  clock = performance.now() + 1000;
+});
+
+afterEach(() => cleanup());
+
+/** Advance the game by n frames of 100 ms each (1.2 ticks per frame at the default speed). */
+async function runFrames(n: number) {
+  for (let i = 0; i < n; i++) {
+    await act(async () => {
+      clock += 100;
+      const batch = [...frames.values()];
+      frames.clear();
+      for (const cb of batch) cb(clock);
+    });
+  }
+}
+
+async function go(hash: string) {
+  await act(async () => {
+    window.location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+}
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const has = (name: string | RegExp) => screen.queryByRole('button', { name }) !== null;
+const click = (name: string | RegExp) => fireEvent.click(button(name));
+const coach = () => document.querySelector('.coach');
+const settings = () => JSON.parse(localStorage.getItem('hammer-time:settings:v1') ?? '{}');
+const progress = () => JSON.parse(localStorage.getItem('hammer-time:progress:v1') ?? '{}');
+
+describe('title screen', () => {
+  it('shows the logo, the pitch and the menu, and no grid', () => {
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hammer Time');
+    expect(screen.getByText('Flip one bit you are never allowed to touch.')).toBeTruthy();
+    expect(has(/^Play/)).toBe(true);
+    expect(has(/^How to play/)).toBe(true);
+    expect(screen.getByRole('switch', { name: /Sound/ })).toBeTruthy();
+    expect(document.querySelector('canvas')).toBeNull();
+  });
+
+  it('sends a new player from Play straight into the guided first contract', async () => {
+    render(<App />);
+    expect((button(/^Continue/) as HTMLButtonElement).disabled).toBe(true);
+    click(/^Play/);
+    await go(window.location.hash);
+    expect(window.location.hash).toBe('#/attack/first-hammer');
+    expect(screen.getByText('This is memory.')).toBeTruthy();
+  });
+
+  it('lets a returning player continue at the next open contract', async () => {
+    localStorage.setItem('hammer-time:progress:v1', JSON.stringify({ 'first-hammer': { completed: true } }));
+    render(<App />);
+    expect(button(/^Continue/).textContent).toContain('Contract 02 / GYPSUM');
+    click(/^Play/);
+    expect(window.location.hash).toBe('#/bench');
+    await go('#/');
+    click(/^Continue/);
+    await go(window.location.hash);
+    expect(window.location.hash).toBe('#/attack/sandwich');
+    // A save from before the tutorial existed is not sent back to it.
+    await go('#/attack/first-hammer');
+    expect(coach()).toBeNull();
+  });
+
+  it('remembers the sound toggle', () => {
+    const view = render(<App />);
+    const toggle = () => screen.getByRole('switch', { name: /Sound/ });
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(settings().muted).toBe(true);
+    view.unmount();
+    render(<App />);
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('offers the tutorial again from How to play', async () => {
+    localStorage.setItem('hammer-time:progress:v1', JSON.stringify({ 'first-hammer': { completed: true } }));
+    render(<App />);
+    click(/^How to play/);
+    expect(screen.getByText('Pick a row.')).toBeTruthy();
+    click('Play the tutorial');
+    await go(window.location.hash);
+    expect(window.location.hash).toBe('#/attack/first-hammer');
+    expect(coach()).not.toBeNull();
+  });
+});
+
+describe('guided first contract', () => {
+  it('starts with one instruction and only the controls it needs', () => {
+    window.location.hash = '#/attack/first-hammer';
+    render(<App />);
+    expect(screen.getByText('This is memory.')).toBeTruthy();
+    expect(coach()!.textContent).toContain('STEP 1 / 6');
+    expect(has('Run')).toBe(true);
+    expect(has('Step')).toBe(false);
+    expect(has('Skip to end')).toBe(false);
+    expect(document.querySelector('.speed')).toBeNull();
+    expect(document.querySelector('.stat-grid')).toBeNull();
+    expect(document.querySelector('.internals')).toBeNull();
+    // Only the row the tutorial is about can be picked.
+    expect(has(/Row 5, attacker/)).toBe(true);
+    expect(has(/Row 10, attacker/)).toBe(false);
+  });
+
+  it('teaches by doing, one step at a time, and ends with the full contract unlocked', async () => {
+    window.location.hash = '#/attack/first-hammer';
+    render(<App />);
+    await waitFor(() => expect(document.activeElement).toBe(button(/^Next/)));
+
+    click(/^Next/);
+    expect(screen.getByText('This bit locks the vault.')).toBeTruthy();
+    click(/^Next/);
+    expect(screen.getByText('This row is yours.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(button(/Row 5, attacker/)));
+
+    click(/Row 5, attacker/);
+    expect(screen.getByText('Press Run.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(button('Run')));
+
+    click('Run');
+    expect(screen.getByText('Watch the neighbor drain.')).toBeTruthy();
+    await runFrames(10);
+    expect(coach()!.textContent).toMatch(/Lock charge \d+%/);
+    expect(screen.queryByText('The bit flips.')).toBeNull();
+
+    await runFrames(40);
+    expect(screen.getByText('The bit flips.')).toBeTruthy();
+    // The result waits until the tutorial is finished.
+    expect(screen.queryByText('BIT FLIPPED')).toBeNull();
+    expect(progress()['first-hammer'].completed).toBe(true);
+
+    click(/^Finish/);
+    expect(coach()).toBeNull();
+    expect(screen.getByText('BIT FLIPPED')).toBeTruthy();
+    expect(has('Step')).toBe(true);
+    expect(has('Skip to end')).toBe(true);
+    expect(document.querySelector('.speed')).not.toBeNull();
+    expect(settings().tutorialDone).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(button('Next level')));
+
+    // Coming back later is the plain contract.
+    await go('#/bench');
+    await go('#/attack/first-hammer');
+    expect(coach()).toBeNull();
+    expect(has(/Row 10, attacker/)).toBe(true);
+  });
+
+  it('follows a player who acts ahead of the instructions or undoes a step', () => {
+    window.location.hash = '#/attack/first-hammer';
+    render(<App />);
+    click(/Row 5, attacker/);
+    expect(screen.getByText('Press Run.')).toBeTruthy();
+    click(/Step 1: row 5\. Remove\./);
+    expect(screen.getByText('This is memory.')).toBeTruthy();
+  });
+
+  it('can be skipped with the button or with Escape', async () => {
+    window.location.hash = '#/attack/first-hammer';
+    render(<App />);
+    click('Skip tutorial');
+    expect(coach()).toBeNull();
+    expect(has(/Row 10, attacker/)).toBe(true);
+    expect(has('Step')).toBe(true);
+    expect(settings().tutorialDone).toBe(true);
+
+    localStorage.clear();
+    cleanup();
+    render(<App />);
+    expect(coach()).not.toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(coach()).toBeNull();
+    expect(settings().tutorialDone).toBe(true);
+  });
+
+  it('announces each instruction to screen readers', () => {
+    window.location.hash = '#/attack/first-hammer';
+    render(<App />);
+    const live = coach()!.querySelector('[role="status"]')!;
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.textContent).toContain('This is memory.');
+    click(/^Next/);
+    expect(live.textContent).toContain('This bit locks the vault.');
+  });
+});
+
+describe('arriving by link with nothing saved', () => {
+  it('points to the tutorial without getting in the way', async () => {
+    window.location.hash = '#/attack/sandwich';
+    render(<App />);
+    const link = screen.getByRole('link', { name: 'Play the tutorial' });
+    expect(link.getAttribute('href')).toBe('#/attack/first-hammer');
+    // The level is fully playable with the banner showing.
+    click(/Row 5, attacker/);
+    click('Step');
+    expect(document.querySelector('.stat-grid dd')!.textContent).toMatch(/^1\//);
+    click('Dismiss');
+    expect(screen.queryByRole('link', { name: 'Play the tutorial' })).toBeNull();
+  });
+
+  it('stays away from players who have a save, and from the tutorial itself', async () => {
+    window.location.hash = '#/attack/first-hammer';
+    render(<App />);
+    expect(screen.queryByRole('link', { name: 'Play the tutorial' })).toBeNull();
+    cleanup();
+
+    localStorage.setItem('hammer-time:progress:v1', JSON.stringify({ sandwich: { completed: true } }));
+    window.location.hash = '#/attack/table-flood';
+    render(<App />);
+    expect(screen.queryByRole('link', { name: 'Play the tutorial' })).toBeNull();
+  });
+});

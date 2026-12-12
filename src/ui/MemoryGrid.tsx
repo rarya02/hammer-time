@@ -1,25 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { VENDOR, type ChipInfo } from '../game/story';
 import type { GameController } from './controller';
 import { FLASH_MS, SWEEP_MS } from './effects';
+import { LockMeter, lockCharge, lockChargeText } from './LockMeter';
+import { prefersReducedMotion } from './motion';
 import { PALETTE, chargeRamp } from './palette';
 
 interface Props {
   controller: GameController;
+  /** Printed on the package the grid sits in. */
+  chip: ChipInfo;
   attackerRows: readonly number[];
   /** Attacker rows are scripted (defender mode) and not clickable. */
   scripted?: boolean;
   onRowPick?: (row: number) => void;
 }
 
-const ATTACKER_RAMP = chargeRamp(PALETTE.attackerHue, 95, 8, 50);
-const VICTIM_RAMP = chargeRamp(PALETTE.victimHue, 62, 5, 40);
+const ATTACKER_RAMP = chargeRamp(PALETTE.attackerHue, 100, 10, 62);
+const VICTIM_RAMP = chargeRamp(PALETTE.victimHue, 62, 6, 47);
 
-function prefersReducedMotion(): boolean {
-  try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch {
-    return false;
-  }
+function LockGlyph() {
+  return (
+    <svg className="lock-glyph" viewBox="0 0 9 11" aria-hidden="true">
+      <path d="M2.5 5V3.2a2 2 0 0 1 4 0V5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="1" y="5" width="7" height="5.5" rx="1" fill="currentColor" />
+    </svg>
+  );
 }
 
 /**
@@ -35,7 +41,7 @@ function pad(n: number): string {
   return n.toString().padStart(2, '0');
 }
 
-export function MemoryGrid({ controller, attackerRows, scripted = false, onRowPick }: Props) {
+export function MemoryGrid({ controller, chip, attackerRows, scripted = false, onRowPick }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hoverRef = useRef<number | null>(null);
@@ -54,6 +60,7 @@ export function MemoryGrid({ controller, attackerRows, scripted = false, onRowPi
     const measure = () => {
       const width = Math.floor(el.clientWidth);
       const cellW = width / cols;
+      // Rows stay tall enough to tap even when the cells get narrow on a phone.
       const cellH = Math.max(20, Math.min(28, Math.round(cellW * 0.9)));
       setSize((s) => (s.width === width && s.cellH === cellH ? s : { width, cellH }));
     };
@@ -85,12 +92,12 @@ export function MemoryGrid({ controller, attackerRows, scripted = false, onRowPi
       const dt = Math.min(100, now - last);
       last = now;
       controller.frame(dt, now);
-      render(ctx, controller, width, size.cellH, attackerSet, hoverRef.current, now, reduced);
+      render(ctx, controller, width, size.cellH, hoverRef.current, now, reduced);
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [controller, size, rows, attackerSet]);
+  }, [controller, size, rows]);
 
   const rowFromEvent = useCallback(
     (clientY: number): number | null => {
@@ -113,9 +120,28 @@ export function MemoryGrid({ controller, attackerRows, scripted = false, onRowPi
   };
 
   const target = controller.target;
+  const charge = lockCharge(controller);
+  const inPattern = new Set(controller.pattern);
 
   return (
-    <div className="grid-shell">
+    <div className="pkg socket" data-tut="pkg">
+      <span className="pkg-notch" aria-hidden="true" />
+      <div className="silk">
+        <span className="mark">{VENDOR.mark}</span>
+        <span className="code">
+          {chip.code} {chip.name}
+        </span>
+        <span className="spacer" />
+        <span className="wide-only">
+          {rows * cols} bit DRAM / {chip.year}
+        </span>
+        {charge && (
+          <span className={`lock-readout ${charge.open ? 'open' : ''}`} aria-hidden="true">
+            Lock {lockChargeText(charge)}
+          </span>
+        )}
+      </div>
+      <div className={`die ${charge ? 'has-meter' : ''}`} data-tut="die">
       <div className="row-gutter" style={{ gridTemplateRows: `repeat(${rows}, ${size.cellH}px)` }}>
         {Array.from({ length: rows }, (_, r) => {
           const isAttacker = attackerSet.has(r);
@@ -123,11 +149,12 @@ export function MemoryGrid({ controller, attackerRows, scripted = false, onRowPi
           const role = isAttacker ? (scripted ? 'Attacker, scripted' : 'Attacker') : isTarget ? 'Target' : 'Victim, locked';
           if (isAttacker && clickable) {
             return (
-              <div key={r} className="row-label">
+              <div key={r} className="row-label" data-row-label={r}>
                 <button
                   type="button"
-                  className="row-btn attacker"
+                  className={`row-btn attacker ${inPattern.has(r) ? 'in-pattern' : ''}`}
                   data-space-shortcut
+                  data-row={r}
                   aria-label={`Row ${r}, attacker. Add to pattern.`}
                   onClick={() => onRowPick?.(r)}
                   onKeyDown={(e) => {
@@ -135,17 +162,24 @@ export function MemoryGrid({ controller, attackerRows, scripted = false, onRowPi
                     if (e.key === 'ArrowUp') focusSibling(e, -1);
                   }}
                 >
-                  <span className="role-glyph" aria-hidden="true">A</span>
+                  <span className="role-glyph" aria-hidden="true">
+                    +
+                  </span>
                   {pad(r)}
                 </button>
               </div>
             );
           }
           return (
-            <div key={r} className={`row-label ${isAttacker ? 'attacker' : isTarget ? 'target' : 'victim'}`}>
+            <div
+              key={r}
+              className={`row-label ${isAttacker ? 'attacker' : isTarget ? 'target' : 'victim'}`}
+              data-row-label={r}
+            >
               <span className="visually-hidden">{`Row ${r}, ${role}.`}</span>
+              {isTarget && !isAttacker && <LockGlyph />}
               <span aria-hidden="true">
-                <span className="role-glyph">{isAttacker ? 'A' : isTarget ? 'T' : 'V'}</span>
+                {isAttacker && <span className="role-glyph">A</span>}
                 {pad(r)}
               </span>
             </div>
@@ -156,6 +190,7 @@ export function MemoryGrid({ controller, attackerRows, scripted = false, onRowPi
         <canvas
           ref={canvasRef}
           aria-hidden="true"
+          data-tut="canvas"
           className={clickable ? 'clickable' : undefined}
           onMouseMove={(e) => {
             const r = rowFromEvent(e.clientY);
@@ -169,6 +204,8 @@ export function MemoryGrid({ controller, attackerRows, scripted = false, onRowPi
           }}
         />
       </div>
+      {charge && <LockMeter controller={controller} />}
+      </div>
     </div>
   );
 }
@@ -178,7 +215,6 @@ function render(
   c: GameController,
   width: number,
   cellH: number,
-  attackers: Set<number>,
   hover: number | null,
   now: number,
   reduced: boolean,
@@ -189,9 +225,9 @@ function render(
   const cellW = width / cols;
   const height = rows * cellH;
   const gap = cellW >= 12 ? 2 : 1;
-  // When nearly every row is an attacker row (sandbox, The Wall), amber
-  // everywhere hides the victims. Color only the rows in the pattern instead.
-  const amber = attackers.size > rows / 2 ? new Set(c.pattern) : attackers;
+  // Amber means a row is in the pattern. Rows the player could add are
+  // marked in the gutter instead, so idle cells always read as teal.
+  const amber = new Set(c.pattern);
   const showBits = cellW >= 15 && cellH >= 16;
   const target = c.target;
 
@@ -199,7 +235,7 @@ function render(
   ctx.fillRect(0, 0, width, height);
 
   if (showBits) {
-    ctx.font = `600 ${Math.min(12, Math.floor(cellH * 0.5))}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+    ctx.font = `600 ${Math.min(12, Math.floor(cellH * 0.5))}px ${PALETTE.font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
   }
@@ -211,7 +247,7 @@ function render(
     // Row tint and hammer pulse.
     const pulse = reduced ? Math.min(fx.pulse[r], 0.5) : fx.pulse[r];
     if (pulse > 0.02) {
-      ctx.fillStyle = `rgba(255, 181, 71, ${0.28 * pulse})`;
+      ctx.fillStyle = `rgba(${PALETTE.pulse}, ${0.28 * pulse})`;
       ctx.fillRect(0, y, width, cellH);
     }
 
@@ -224,7 +260,7 @@ function render(
         ctx.fillStyle = PALETTE.flip;
         ctx.fillRect(x, y, w, h);
         // X mark so a flip never depends on color alone.
-        ctx.strokeStyle = '#fff';
+        ctx.strokeStyle = PALETTE.flipInk;
         ctx.lineWidth = Math.max(1.25, Math.min(2, cellW / 10));
         const m = Math.max(2, Math.min(w, h) * 0.22);
         ctx.beginPath();
@@ -239,7 +275,7 @@ function render(
       ctx.fillStyle = ramp[rampIndex(charge)];
       ctx.fillRect(x, y, w, h);
       if (showBits) {
-        ctx.fillStyle = charge > 0.55 ? 'rgba(4, 8, 12, 0.62)' : 'rgba(201, 212, 224, 0.5)';
+        ctx.fillStyle = charge > 0.55 ? PALETTE.bitOnBright : PALETTE.bitOnDark;
         ctx.fillText(mem.bits[i] ? '1' : '0', x + w / 2, y + h / 2 + 0.5);
       }
     }
@@ -309,7 +345,7 @@ function render(
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = `rgba(255, 77, 141, ${0.35 * (1 - t)})`;
+    ctx.fillStyle = `rgba(${PALETTE.flipRgb}, ${0.35 * (1 - t)})`;
     ctx.fillRect(0, f.row * cellH, width, cellH - gap);
   }
 }

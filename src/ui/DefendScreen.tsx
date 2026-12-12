@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { briefFor, chipFor } from '../game/story';
 import { PARA_SEEDS, evaluateDefense, type DefendLevel, type DefenseVerdict } from '../levels';
 import { Simulation, type DefenseSpec } from '../sim';
 import { Announcer } from './Announcer';
@@ -6,6 +7,7 @@ import { Controls } from './Controls';
 import { DefenseControls } from './DefenseControls';
 import { DefenseInternals } from './DefenseInternals';
 import { pct } from './format';
+import { Handler } from './Handler';
 import { MemoryGrid } from './MemoryGrid';
 import { PatternBar } from './PatternBar';
 import type { LevelProgress } from './progress';
@@ -78,13 +80,23 @@ export function DefendScreen({ level, number, progress, hasNext, onResult, onNex
   const seedBreach = finished && !verdict.held;
   const stars = held ? verdict.stars : 0;
   const isPara = spec.id === 'para';
+  const chip = chipFor(level.id);
+  const brief = briefFor(level.id);
+  const reaction = useMemo(
+    () => (held ? brief.win : c.outcome === 'breached' || seedBreach ? brief.fail : []),
+    [brief, held, seedBreach, c.outcome],
+  );
 
   return (
     <div className="screen play">
       <Announcer controller={c} />
       <header className="level-head">
         <p className="eyebrow">
-          Defend {number} <span className="sep">/</span> par {level.par}% overhead
+          Design <b>{String(number).padStart(2, '0')}</b> <span className="sep">/</span>{' '}
+          <b>
+            {chip.code} {chip.name}
+          </b>{' '}
+          <span className="sep">/</span> par {level.par}% overhead
           {progress?.bestOverhead !== undefined && (
             <>
               {' '}
@@ -93,12 +105,13 @@ export function DefendScreen({ level, number, progress, hasNext, onResult, onNex
           )}
         </p>
         <h2>{level.title}</h2>
-        <p className="briefing">{level.briefing}</p>
       </header>
 
       <div className="play-grid">
+        <Handler lines={brief.pre} reaction={reaction} />
+
         <div className="play-main">
-          <MemoryGrid controller={c} attackerRows={level.attackPattern} scripted />
+          <MemoryGrid controller={c} chip={chip} attackerRows={level.attackPattern} scripted />
           <PatternBar controller={c} />
           <Controls controller={c} />
           {c.outcome === 'breached' && (

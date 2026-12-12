@@ -53,7 +53,7 @@ describe('leaving and re-entering a level', () => {
     expect(chips()).toBe(2);
 
     await go('#/');
-    expect(screen.getByRole('button', { name: 'Start hammering' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Play/ })).toBeTruthy();
     await go('#/attack/sandwich');
 
     await waitFor(() => expect(tick()).toMatch(/^0\//));

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SANDBOX_CHIP } from '../game/story';
 import { SANDBOX_PRESETS, SANDBOX_START, type SandboxPreset } from '../levels';
 import { Simulation, type DefenseSpec, type SimConfig } from '../sim';
 import { Announcer } from './Announcer';
@@ -58,7 +59,7 @@ export function SandboxScreen() {
 
       <div className="play-grid">
         <div className="play-main">
-          <MemoryGrid controller={c} attackerRows={allRows} onRowPick={(r) => c.addRow(r)} />
+          <MemoryGrid controller={c} chip={SANDBOX_CHIP} attackerRows={allRows} onRowPick={(r) => c.addRow(r)} />
           <PatternBar controller={c} />
           <section className="panel presets-panel" aria-label="Presets">
             <div className="presets" role="group" aria-label="Load a preset">

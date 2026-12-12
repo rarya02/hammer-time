@@ -19,7 +19,7 @@ export function PatternBar({ controller: c }: Props) {
       </div>
       <ol className="chips">
         {c.pattern.length === 0 && (
-          <li className="chip-empty">Click an attacker row (marked A) to add it to the loop.</li>
+          <li className="chip-empty">Click an attacker row (marked +) to add it to the loop.</li>
         )}
         {c.pattern.map((row, i) => (
           <li key={`${i}-${row}`} className={`chip ${i === active ? 'active' : ''}`}>

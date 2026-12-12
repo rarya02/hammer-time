@@ -4,41 +4,15 @@ import type { Progress } from './progress';
 
 interface Props {
   progress: Progress;
-  onOpen: (hash: string) => void;
 }
 
-export function LevelSelect({ progress, onOpen }: Props) {
+export function LevelSelect({ progress }: Props) {
   return (
     <div className="screen menu">
-      <section className="hero">
-        <p className="eyebrow">A puzzle game about DRAM disturbance errors</p>
-        <h1 className="logo">
-          HAMMER<span>TIME</span>
-        </h1>
-        <p className="lede">
-          Memory cells leak when their neighbors are activated over and over. Flip a bit you are not allowed to touch,
-          then build the defenses that stop it.
-        </p>
-        <div className="row-actions">
-          <button type="button" className="btn primary big" onClick={() => onOpen(`#/attack/${ATTACK_LEVELS[0].id}`)}>
-            Start hammering
-          </button>
-          <button type="button" className="btn big" onClick={() => onOpen('#/how-real')}>
-            How real is this?
-          </button>
-        </div>
-        <ol className="how">
-          <li>
-            <strong>Click</strong> attacker rows (A) to build a looped access pattern.
-          </li>
-          <li>
-            <strong>Run</strong> it. Each activation drains charge from neighboring rows.
-          </li>
-          <li>
-            <strong>Flip</strong> the bracketed target before the refresh restores it.
-          </li>
-        </ol>
-      </section>
+      <header className="level-head">
+        <p className="eyebrow">Corvane Memory Systems / audit</p>
+        <h2>The bench</h2>
+      </header>
 
       <section aria-labelledby="attack-h">
         <h2 id="attack-h" className="section-title">

@@ -4,9 +4,11 @@ const SPEEDS = [1, 2, 4, 8, 12, 20, 32, 60, 120, 240];
 
 interface Props {
   controller: GameController;
+  /** Run and Reset only. Step, Skip to end and the speed slider arrive after the tutorial. */
+  minimal?: boolean;
 }
 
-export function Controls({ controller: c }: Props) {
+export function Controls({ controller: c, minimal = false }: Props) {
   const speedIndex = Math.max(0, SPEEDS.findIndex((s) => s >= c.speed));
   return (
     <div className="controls" role="group" aria-label="Playback">
@@ -16,18 +18,24 @@ export function Controls({ controller: c }: Props) {
         onClick={() => c.toggle()}
         disabled={!c.canRun && !c.running}
         aria-keyshortcuts="Space"
+        data-tut="run"
       >
         {c.running ? 'Pause' : c.sim.currentTick > 0 && !c.finished ? 'Resume' : 'Run'}
       </button>
-      <button type="button" className="btn" onClick={() => c.stepOnce()} disabled={!c.canRun} aria-keyshortcuts="S">
-        Step
-      </button>
+      {!minimal && (
+        <button type="button" className="btn" onClick={() => c.stepOnce()} disabled={!c.canRun} aria-keyshortcuts="S">
+          Step
+        </button>
+      )}
       <button type="button" className="btn" onClick={() => c.reset()} aria-keyshortcuts="R">
         Reset
       </button>
-      <button type="button" className="btn" onClick={() => c.skipToEnd()} disabled={!c.canRun} aria-keyshortcuts="F">
-        Skip to end
-      </button>
+      {!minimal && (
+        <button type="button" className="btn" onClick={() => c.skipToEnd()} disabled={!c.canRun} aria-keyshortcuts="F">
+          Skip to end
+        </button>
+      )}
+      {!minimal && (
       <label className="speed">
         <span>Speed</span>
         <input
@@ -41,6 +49,7 @@ export function Controls({ controller: c }: Props) {
         />
         <output>{SPEEDS[speedIndex]}/s</output>
       </label>
+      )}
     </div>
   );
 }

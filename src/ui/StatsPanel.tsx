@@ -3,9 +3,11 @@ import { pct } from './format';
 
 interface Props {
   controller: GameController;
+  /** Defense refreshes and overhead. Hidden on chips with no defense to count. */
+  showDefense?: boolean;
 }
 
-export function StatsPanel({ controller: c }: Props) {
+export function StatsPanel({ controller: c, showDefense = true }: Props) {
   const s = c.sim.stats;
   const interval = c.sim.config.refreshInterval;
   const until = c.sim.ticksUntilRefresh;
@@ -33,14 +35,18 @@ export function StatsPanel({ controller: c }: Props) {
           <dt>Flips</dt>
           <dd className={s.flips > 0 ? 'hot' : undefined}>{s.flips}</dd>
         </div>
-        <div>
-          <dt>Def. refreshes</dt>
-          <dd>{s.defensiveRefreshes}</dd>
-        </div>
-        <div>
-          <dt>Overhead</dt>
-          <dd>{pct(s.overheadPct)}</dd>
-        </div>
+        {showDefense && (
+          <div>
+            <dt>Def. refreshes</dt>
+            <dd>{s.defensiveRefreshes}</dd>
+          </div>
+        )}
+        {showDefense && (
+          <div>
+            <dt>Overhead</dt>
+            <dd>{pct(s.overheadPct)}</dd>
+          </div>
+        )}
       </dl>
 
       <Meter

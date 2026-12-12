@@ -1,17 +1,25 @@
-/** Canvas colors. Kept in sync with the CSS custom properties in styles.css. */
+/** Canvas colors. Kept in sync by hand with the tokens in styles/tokens.css. */
 export const PALETTE = {
-  bg: '#07090d',
-  gridLine: '#111720',
-  text: '#c9d4e0',
-  dim: '#5b6675',
-  attackerHue: 38,
-  victimHue: 178,
-  target: '#ff4d8d',
-  flip: '#ff4d8d',
+  bg: '#050609',
+  /** Rows in the pattern: --amber. */
+  attackerHue: 36,
+  /** Idle cells: --teal. */
+  victimHue: 174,
+  /** Lock bit brackets: --lock. */
+  target: '#f6f1e1',
+  /** Flips, and nothing else: --flip, with marks in --flip-ink. */
+  flip: '#ff3d81',
+  flipInk: '#1a0510',
+  flipRgb: '255, 61, 129',
+  /** Defense refresh sweeps: --green. */
   refresh: '92, 255, 157',
   window: '160, 200, 255',
   extra: '160, 200, 255',
-  hover: 'rgba(255, 181, 71, 0.55)',
+  pulse: '255, 181, 71',
+  hover: 'rgba(255, 181, 71, 0.6)',
+  bitOnBright: 'rgba(3, 20, 22, 0.72)',
+  bitOnDark: 'rgba(201, 212, 224, 0.5)',
+  font: "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace",
 } as const;
 
 /** 33 step brightness lookup for a hue, from fully leaked (0) to full charge (32). */
