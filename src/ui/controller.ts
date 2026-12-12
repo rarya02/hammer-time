@@ -101,6 +101,7 @@ export class GameController {
     this.factory = factory;
     if (opts) this.opts = { ...this.opts, ...opts };
     this.reset();
+    this.announcement = '';
   }
 
   reset(): void {
