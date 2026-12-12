@@ -13,9 +13,20 @@ export interface Settings {
   seen: string[];
   /** Open every chip on the bench, whatever has been cleared. */
   unlockAll: boolean;
+  /** Master volume, 0 to 1. */
+  volume: number;
+  /** The bench hum, separately from the effects. */
+  hum: boolean;
+  /** Ids of commendations earned. */
+  achievements: string[];
+  /** Per sound levels from the mixer, on top of the mix in sound.ts. */
+  mix: Record<string, number>;
 }
 
-export const DEFAULT_SETTINGS: Settings = { muted: false, seen: [], unlockAll: false };
+export const DEFAULT_SETTINGS: Settings = { muted: false, seen: [], unlockAll: false, volume: 0.8, hum: true, achievements: [], mix: {} };
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const fresh = (): Settings => ({ ...DEFAULT_SETTINGS, seen: [], achievements: [], mix: {} });
 
 const KEY = 'hammer-time:settings:v1';
 
@@ -30,18 +41,26 @@ function defaultStorage(): StorageLike | null {
 export function loadSettings(storage: StorageLike | null = defaultStorage()): Settings {
   try {
     const raw = storage?.getItem(KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS, seen: [] };
+    if (!raw) return fresh();
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULT_SETTINGS, seen: [] };
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fresh();
     const p = parsed as Record<string, unknown>;
+    const mix: Record<string, number> = {};
+    if (p.mix && typeof p.mix === 'object' && !Array.isArray(p.mix)) {
+      for (const [k, v] of Object.entries(p.mix)) if (typeof v === 'number' && Number.isFinite(v)) mix[k] = Math.max(0, Math.min(2, v));
+    }
     return {
       muted: p.muted === true,
       ...(typeof p.tutorialDone === 'boolean' ? { tutorialDone: p.tutorialDone } : {}),
-      seen: Array.isArray(p.seen) ? p.seen.filter((x): x is string => typeof x === 'string') : [],
+      seen: strings(p.seen),
       unlockAll: p.unlockAll === true,
+      volume: typeof p.volume === 'number' && Number.isFinite(p.volume) ? Math.max(0, Math.min(1, p.volume)) : DEFAULT_SETTINGS.volume,
+      hum: p.hum !== false,
+      achievements: strings(p.achievements),
+      mix,
     };
   } catch {
-    return { ...DEFAULT_SETTINGS, seen: [] };
+    return fresh();
   }
 }
 

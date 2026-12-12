@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
 import { MECHANICS } from './mechanics';
-import { BRIEFS, CHIPS, NUDGES, SANDBOX_BRIEF, SHOW_ME_LINE, TITLE_LINES, TUTORIAL_ROW, TUTORIAL_STEPS, VENDOR, mapLine } from './story';
+import { ACT_END, BRIEFS, CHIPS, NUDGES, SANDBOX_BRIEF, SHOW_ME_LINE, TITLE_LINES, TUTORIAL_ROW, TUTORIAL_STEPS, VENDOR, mapLine } from './story';
 
 const LEVELS = [...ATTACK_LEVELS, ...DEFEND_LEVELS];
 
@@ -63,6 +63,8 @@ describe('story', () => {
       mapLine(null),
       mapLine({ kind: 'attack', name: 'QUARTZ' }),
       mapLine({ kind: 'defend', name: 'ADAMANT A' }),
+      ...ACT_END[1],
+      ...ACT_END[2],
     ];
     // A possessive ("the attacker's loop") is fine. "You're", "don't", "it's", "I'll" are not.
     const contraction = /\b(\w+n't|(I|you|we|they|he|she|it|that|there|what|who|let)'(s|re|ll|ve|d|m))\b/i;

@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { canonicalPattern, earnedFromState } from '../game/achievements';
 import { learnedByWinning } from '../game/mechanics';
 import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
+import { ActEnd } from './bench/ActEnd';
 import { AttackBench } from './bench/AttackBench';
+import { CommendationToast } from './bench/Commendations';
 import { DefendBench } from './bench/DefendBench';
 import { FieldManual } from './bench/FieldManual';
 import { MapScreen } from './bench/MapScreen';
+import { Mixer } from './bench/Mixer';
 import { PaperPage } from './bench/PaperPage';
 import { SandboxBench } from './bench/SandboxBench';
 import { GameContext, type Game } from './game';
 import { HowReal } from './HowReal';
 import { loadProgress, recordResult, saveProgress, type LevelProgress, type Progress } from './progress';
 import { loadSettings, saveSettings, tutorialPending, type Settings } from './settings';
-import { playBlip, setMuted, unlockAudio } from './sound';
+import { playBlip, setHum, setMix, setMuted, setVolume, unlockAudio, type SoundName } from './sound';
 import { TitleScreen } from './TitleScreen';
 
 type Route =
@@ -21,6 +25,8 @@ type Route =
   | { kind: 'defend'; index: number }
   | { kind: 'sandbox' }
   | { kind: 'manual' }
+  | { kind: 'act'; act: 1 | 2 }
+  | { kind: 'mixer' }
   | { kind: 'how-real' };
 
 function parseHash(hash: string): Route {
@@ -36,12 +42,15 @@ function parseHash(hash: string): Route {
   if (section === 'bench') return { kind: 'bench' };
   if (section === 'sandbox') return { kind: 'sandbox' };
   if (section === 'manual') return { kind: 'manual' };
+  if (section === 'act' && (id === '1' || id === '2')) return { kind: 'act', act: id === '1' ? 1 : 2 };
+  if (section === 'mixer') return { kind: 'mixer' };
   if (section === 'how-real') return { kind: 'how-real' };
   return { kind: 'title' };
 }
 
 function sameRoute(a: Route, b: Route): boolean {
-  return a.kind === b.kind && ('index' in a ? a.index : -1) === ('index' in b ? b.index : -1);
+  const key = (r: Route) => ('index' in r ? r.index : 'act' in r ? r.act : -1);
+  return a.kind === b.kind && key(a) === key(b);
 }
 
 function currentHash(): string {
@@ -78,6 +87,8 @@ export function App() {
       defend: route.kind === 'defend' ? `${DEFEND_LEVELS[route.index].title} | Hammer Time` : '',
       sandbox: 'Sandbox | Hammer Time',
       manual: 'Field Manual | Hammer Time',
+      act: route.kind === 'act' ? `Act ${route.act} report | Hammer Time` : '',
+      mixer: 'Mixer | Hammer Time',
       'how-real': 'How real is this? | Hammer Time',
     };
     document.title = titles[route.kind];
@@ -96,6 +107,27 @@ export function App() {
   }, []);
 
   useEffect(() => setMuted(settings.muted), [settings.muted]);
+  useEffect(() => setVolume(settings.volume), [settings.volume]);
+  useEffect(() => setHum(settings.hum), [settings.hum]);
+  useEffect(() => {
+    for (const [name, value] of Object.entries(settings.mix)) setMix(name as SoundName, value);
+  }, [settings.mix]);
+
+  // Commendations: new ones are saved and queued for the toast.
+  const [toasts, setToasts] = useState<string[]>([]);
+  const award = useCallback((ids: readonly string[]) => {
+    setSettings((prev) => {
+      const fresh = ids.filter((id) => !prev.achievements.includes(id));
+      if (fresh.length === 0) return prev;
+      const next = { ...prev, achievements: [...prev.achievements, ...fresh] };
+      saveSettings(next);
+      setToasts((q) => [...q, ...fresh]);
+      return next;
+    });
+  }, []);
+  const nextToast = useCallback(() => setToasts((q) => q.slice(1)), []);
+  // Some are earned by the state of the save: stars everywhere, a full manual.
+  useEffect(() => award(earnedFromState(progress, settings.seen)), [progress, settings.seen, award]);
 
   const change = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => {
@@ -127,10 +159,11 @@ export function App() {
     [learn],
   );
 
-  const failed = useCallback((id: string) => {
+  const failed = useCallback((id: string, pattern?: readonly number[]) => {
     setProgress((prev) => {
       const failedRuns = (prev[id]?.failedRuns ?? 0) + 1;
-      const next = recordResult(prev, id, { completed: false, failedRuns });
+      const tried = pattern && pattern.length > 0 ? [canonicalPattern(pattern)] : undefined;
+      const next = recordResult(prev, id, { completed: false, failedRuns, ...(tried ? { tried } : {}) });
       saveProgress(next);
       return next;
     });
@@ -156,8 +189,8 @@ export function App() {
   const hasCleared = Object.values(progress).some((p) => p.completed);
   const tutorialOnOffer = tutorialPending(settings, hasCleared);
   const game = useMemo<Game>(
-    () => ({ progress, settings, tutorialOnOffer, change, toggleSound, go, record, failed, learn }),
-    [progress, settings, tutorialOnOffer, change, toggleSound, go, record, failed, learn],
+    () => ({ progress, settings, tutorialOnOffer, change, toggleSound, go, record, failed, learn, award }),
+    [progress, settings, tutorialOnOffer, change, toggleSound, go, record, failed, learn, award],
   );
 
   let screen;
@@ -188,9 +221,9 @@ export function App() {
           key={level.id}
           level={level}
           number={route.index + 1}
-          hasNext={!last || DEFEND_LEVELS.length > 0}
+          hasNext
           tutorial={level.id === FIRST && tutorialOnOffer}
-          onNext={() => go(last ? `#/defend/${DEFEND_LEVELS[0].id}` : `#/attack/${ATTACK_LEVELS[route.index + 1].id}`)}
+          onNext={() => go(last ? '#/act/1' : `#/attack/${ATTACK_LEVELS[route.index + 1].id}`)}
         />
       );
       break;
@@ -203,8 +236,9 @@ export function App() {
           key={level.id}
           level={level}
           number={route.index + 1}
-          hasNext={!last}
-          onNext={() => go(`#/defend/${DEFEND_LEVELS[route.index + 1].id}`)}
+          hasNext
+          last={last}
+          onNext={() => go(last ? '#/act/2' : `#/defend/${DEFEND_LEVELS[route.index + 1].id}`)}
         />
       );
       break;
@@ -220,6 +254,16 @@ export function App() {
         </PaperPage>
       );
       break;
+    case 'act':
+      screen = <ActEnd key={route.act} act={route.act} />;
+      break;
+    case 'mixer':
+      screen = (
+        <PaperPage>
+          <Mixer />
+        </PaperPage>
+      );
+      break;
     case 'how-real':
       screen = (
         <PaperPage>
@@ -229,5 +273,10 @@ export function App() {
       break;
   }
 
-  return <GameContext.Provider value={game}>{screen}</GameContext.Provider>;
+  return (
+    <GameContext.Provider value={game}>
+      {screen}
+      <CommendationToast queue={toasts} onDone={nextToast} />
+    </GameContext.Provider>
+  );
 }

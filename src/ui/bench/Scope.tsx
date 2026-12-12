@@ -8,6 +8,8 @@ interface Props {
   on?: boolean;
 }
 
+/** Ticks on screen at once when a run has no budget. */
+const SCROLL_SPAN = 256;
 /** Where the flip line sits on the screen, as a share of its height from the top. */
 const FLIP_Y = 0.84;
 const FULL_Y = 0.14;
@@ -49,11 +51,16 @@ export function Scope({ controller, on = true }: Props) {
       ctx.fillRect(0, 0, w, h);
       if (!on) return;
 
-      const budget = controller.budget ?? Math.max(128, controller.trace.length);
       const interval = controller.sim.config.refreshInterval;
       const trace = controller.trace;
       const frac = trace[trace.length - 1];
-      const X = (tick: number) => 6 + (tick / budget) * (w - 12);
+      // A level shows its whole budget. With no budget (the sandbox) the screen scrolls,
+      // showing the most recent ticks.
+      const span = controller.budget ?? SCROLL_SPAN;
+      const start = controller.budget === null ? Math.max(0, trace.length - 1 - span) : 0;
+      // The absolute tick of trace[0], so refresh marks land where the refreshes were.
+      const tick0 = controller.sim.currentTick - (trace.length - 1);
+      const X = (i: number) => 6 + ((i - start) / span) * (w - 12);
       const Y = (f: number) => h * (FULL_Y + (1 - f) * (FLIP_Y - FULL_Y));
 
       // Graticule
@@ -74,9 +81,11 @@ export function Scope({ controller, on = true }: Props) {
       ctx.fillStyle = 'rgba(125, 255, 176, 0.5)';
       ctx.font = `600 ${Math.max(9, Math.round(h * 0.062))}px 'IBM Plex Mono', monospace`;
       ctx.textAlign = 'center';
-      for (let t = interval; t < budget; t += interval) {
-        ctx.fillRect(X(t), h * 0.06, 1, h * 0.86);
-        ctx.fillText('R', X(t), h * 0.055 + 8);
+      const firstAbs = tick0 + start;
+      for (let t = Math.ceil(Math.max(1, firstAbs) / interval) * interval; t < firstAbs + span; t += interval) {
+        const x = X(t - tick0);
+        ctx.fillRect(x, h * 0.06, 1, h * 0.86);
+        ctx.fillText('R', x, h * 0.055 + 8);
       }
 
       // The flip line. It flashes as the trace closes in, and says so in words too.
@@ -98,14 +107,14 @@ export function Scope({ controller, on = true }: Props) {
       // The trace: one step per tick.
       const wobble = reduced || controller.running || trace.length > 1 ? 0 : Math.sin(now * 0.004) * 0.006;
       ctx.beginPath();
-      ctx.moveTo(X(0), Y(trace[0] + wobble));
-      for (let t = 1; t < trace.length; t++) {
+      ctx.moveTo(X(start), Y(trace[start] + wobble));
+      for (let t = start + 1; t < trace.length; t++) {
         ctx.lineTo(X(t), Y(trace[t - 1]));
         ctx.lineTo(X(t), Y(trace[t]));
       }
       if (trace.length === 1) {
         // Idle: a live, flat line waiting at full charge.
-        for (let x = 0; x <= 1; x += 0.05) ctx.lineTo(X(0) + x * (w - 12), Y(1 + (reduced ? 0 : Math.sin(now * 0.006 + x * 9) * 0.004)));
+        for (let x = 0; x <= 1; x += 0.05) ctx.lineTo(X(0) + x * (w - 12), Y(trace[0] + (reduced ? 0 : Math.sin(now * 0.006 + x * 9) * 0.004)));
       }
       const hot = frac < 0.3;
       ctx.globalCompositeOperation = 'lighter';

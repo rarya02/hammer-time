@@ -28,6 +28,8 @@ export function useShortcuts(map: ShortcutMap, enabled = true): void {
       // Escape above all: the browser closes it, and nothing behind it should react.
       if (e.target instanceof Element && e.target.closest('dialog')) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      // Enter on a focused link or control is that control's own.
+      if (key === 'Enter' && e.target instanceof Element && e.target.closest('a, button, input, select, textarea, summary')) return;
       // Space, Enter and the arrows belong to a focused radio, checkbox or slider.
       if (e.target instanceof HTMLInputElement && key.length !== 1) return;
       if (e.target instanceof HTMLInputElement && key === ' ') return;

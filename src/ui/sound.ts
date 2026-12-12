@@ -7,11 +7,42 @@
  * must never break play.
  */
 
+/**
+ * THE MIX. One gain per sound, applied on top of its own envelope. 1 is the
+ * level it was designed at, 0 silences it, 2 doubles it. Tune these by ear
+ * with the mixer at #/mixer, which plays each sound and copies this table.
+ */
+export const MIX = {
+  hit: 1,
+  leak: 1,
+  refresh: 1,
+  flip: 1,
+  vault: 1,
+  stamp: 1,
+  star: 1,
+  fail: 1,
+  seat: 1,
+  power: 1,
+  click: 1,
+  key: 1,
+  blip: 1,
+  hum: 1,
+};
+
+export type SoundName = keyof typeof MIX;
+
+/** Overall level when the volume setting is at 100 percent. Leaves headroom for the limiter. */
+const FULL = 0.9;
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let analyser: AnalyserNode | null = null;
 let noise: AudioBuffer | null = null;
 let muted = false;
+let volume = 0.8;
+let humOn = true;
+const mix: Record<SoundName, number> = { ...MIX };
+const buses = new Map<SoundName, GainNode>();
 let ambient: { gain: GainNode; stop: () => void } | null = null;
 let ambientWanted = false;
 let lastHit = 0;
@@ -22,9 +53,35 @@ interface Out {
   t: number;
 }
 
-function out(): Out | null {
-  if (!ctx || !master || ctx.state !== 'running' || muted) return null;
-  return { ac: ctx, dest: master, t: ctx.currentTime };
+/** Each sound has its own gain stage, so the mix can change while sounds are playing. */
+function bus(name: SoundName): GainNode | null {
+  if (!ctx || !master) return null;
+  let g = buses.get(name);
+  if (!g) {
+    g = ctx.createGain();
+    g.gain.value = mix[name];
+    g.connect(master);
+    buses.set(name, g);
+  }
+  return g;
+}
+
+function out(name: SoundName): Out | null {
+  if (!ctx || !master || ctx.state !== 'running' || muted || mix[name] <= 0) return null;
+  const dest = bus(name);
+  return dest ? { ac: ctx, dest, t: ctx.currentTime } : null;
+}
+
+function masterLevel(): number {
+  return muted ? 0 : FULL * volume;
+}
+
+function applyMaster(): void {
+  try {
+    if (ctx && master) master.gain.setTargetAtTime(masterLevel(), ctx.currentTime, 0.02);
+  } catch {
+    // ignore
+  }
 }
 
 /** Call from a user gesture. Creates or resumes the audio context. */
@@ -36,7 +93,7 @@ export function unlockAudio(): void {
       if (!Ctor) return;
       ctx = new Ctor();
       master = ctx.createGain();
-      master.gain.value = muted ? 0 : 0.9;
+      master.gain.value = masterLevel();
       // A limiter keeps fast hammering from clipping.
       const limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -10;
@@ -60,11 +117,38 @@ export function unlockAudio(): void {
 
 export function setMuted(value: boolean): void {
   muted = value;
+  applyMaster();
+}
+
+/** Master volume, 0 to 1. */
+export function setVolume(value: number): void {
+  volume = Math.max(0, Math.min(1, value));
+  applyMaster();
+}
+
+/** The bench hum, on or off, separately from everything else. */
+export function setHum(on: boolean): void {
+  humOn = on;
+  if (!on) {
+    const wanted = ambientWanted;
+    stopAmbient();
+    ambientWanted = wanted;
+  } else if (ambientWanted) startAmbient();
+}
+
+/** Change one sound's level in the mix, live. */
+export function setMix(name: SoundName, value: number): void {
+  mix[name] = Math.max(0, Math.min(2, value));
   try {
-    if (ctx && master) master.gain.setTargetAtTime(value ? 0 : 0.9, ctx.currentTime, 0.02);
+    const g = buses.get(name);
+    if (g && ctx) g.gain.setTargetAtTime(mix[name], ctx.currentTime, 0.02);
   } catch {
     // ignore
   }
+}
+
+export function getMix(): Record<SoundName, number> {
+  return { ...mix };
 }
 
 export function isMuted(): boolean {
@@ -81,8 +165,8 @@ export function audioLevel(): number {
   return peak;
 }
 
-function safe(fn: (o: Out) => void): void {
-  const o = out();
+function safe(name: SoundName, fn: (o: Out) => void): void {
+  const o = out(name);
   if (!o) return;
   try {
     fn(o);
@@ -148,7 +232,7 @@ function hiss(
 
 /** A short interface blip: tutorial steps, sound switched on. */
 export function playBlip(frequency = 660, seconds = 0.07): void {
-  safe((o) => tone(o, 'square', frequency, frequency, seconds, 0.04));
+  safe('blip', (o) => tone(o, 'square', frequency, frequency, seconds, 0.04));
 }
 
 export const sfx = {
@@ -158,7 +242,7 @@ export const sfx = {
    * than the ear can separate get quieter, so high speed blends into a buzz.
    */
   hit(drain: number): void {
-    safe((o) => {
+    safe('hit', (o) => {
       const now = o.t;
       const gap = now - lastHit;
       lastHit = now;
@@ -172,21 +256,21 @@ export const sfx = {
   },
   /** Charge leaking out of the neighbors: a few dry crackles. */
   leak(amount = 1): void {
-    safe((o) => {
+    safe('leak', (o) => {
       const n = 2 + Math.round(Math.random() * 2);
       for (let i = 0; i < n; i++) hiss(o, 'highpass', 5200 + Math.random() * 3000, 4000, 0.012, 0.035 * amount, 0.01 + Math.random() * 0.07, 3);
     });
   },
   /** The refresh sweeping the chip and topping every cell back up. */
   refresh(): void {
-    safe((o) => {
+    safe('refresh', (o) => {
       hiss(o, 'bandpass', 260, 3400, 0.42, 0.5, 0, 1.4);
       tone(o, 'sine', 520, 1040, 0.36, 0.12, 0.02, 0.08);
     });
   },
   /** The lock bit gives way. */
   flip(): void {
-    safe((o) => {
+    safe('flip', (o) => {
       hiss(o, 'highpass', 1400, 600, 0.22, 0.45);
       tone(o, 'sawtooth', 1500, 70, 0.26, 0.2);
       tone(o, 'sine', 120, 38, 0.4, 0.5);
@@ -195,7 +279,7 @@ export const sfx = {
   },
   /** The vault opening after the flip: a rising run over a low rumble. */
   vault(): void {
-    safe((o) => {
+    safe('vault', (o) => {
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
         tone(o, 'triangle', f, f, 0.5, 0.18, 0.1 + i * 0.085, 0.01);
         tone(o, 'sine', f * 2, f * 2, 0.3, 0.055, 0.1 + i * 0.085, 0.01);
@@ -205,7 +289,7 @@ export const sfx = {
   },
   /** A rubber stamp hitting paper. */
   stamp(): void {
-    safe((o) => {
+    safe('stamp', (o) => {
       tone(o, 'sine', 110, 42, 0.2, 0.9);
       hiss(o, 'lowpass', 900, 200, 0.07, 0.5);
       hiss(o, 'bandpass', 2600, 1800, 0.03, 0.12, 0.005, 2);
@@ -213,7 +297,7 @@ export const sfx = {
   },
   /** A star landing. Each one a step higher. */
   star(index: number): void {
-    safe((o) => {
+    safe('star', (o) => {
       const f = [880, 1108.7, 1318.5][Math.max(0, Math.min(2, index))];
       tone(o, 'triangle', f, f, 0.5, 0.22, 0, 0.003);
       tone(o, 'sine', f * 2.01, f * 2.01, 0.3, 0.07, 0, 0.003);
@@ -222,14 +306,14 @@ export const sfx = {
   },
   /** The run ended with the vault still shut. */
   fail(): void {
-    safe((o) => {
+    safe('fail', (o) => {
       tone(o, 'triangle', 196, 185, 0.28, 0.24);
       tone(o, 'triangle', 146.8, 130, 0.5, 0.27, 0.22);
     });
   },
   /** The chip dropping into its socket. */
   seat(): void {
-    safe((o) => {
+    safe('seat', (o) => {
       tone(o, 'sine', 150, 60, 0.14, 0.6);
       hiss(o, 'lowpass', 1200, 300, 0.05, 0.4);
       hiss(o, 'bandpass', 3200, 2400, 0.02, 0.15, 0.09, 3);
@@ -237,28 +321,30 @@ export const sfx = {
   },
   /** An instrument powering on: a relay click and a short rising hum. */
   power(step = 0): void {
-    safe((o) => {
+    safe('power', (o) => {
       hiss(o, 'bandpass', 2400, 1600, 0.015, 0.3, 0, 4);
       tone(o, 'sine', 55 + step * 12, 110 + step * 24, 0.35, 0.16, 0.01, 0.1);
     });
   },
   /** A button on the deck. */
   click(): void {
-    safe((o) => {
+    safe('click', (o) => {
       hiss(o, 'bandpass', 1900, 1200, 0.02, 0.22, 0, 3);
       tone(o, 'sine', 180, 120, 0.04, 0.12);
     });
   },
   /** One character on the handler's paper tape. */
   key(): void {
-    safe((o) => hiss(o, 'bandpass', 3400 + Math.random() * 600, 2600, 0.012, 0.03, 0, 5));
+    safe('key', (o) => hiss(o, 'bandpass', 3400 + Math.random() * 600, 2600, 0.012, 0.03, 0, 5));
   },
 };
 
 /** A quiet bench hum under everything: mains, a fan, the tubes. */
 export function startAmbient(): void {
   ambientWanted = true;
-  if (ambient || !ctx || !master || !noise || ctx.state !== 'running') return;
+  if (!humOn || ambient || !ctx || !master || !noise || ctx.state !== 'running') return;
+  const hum = bus('hum');
+  if (!hum) return;
   try {
     const ac = ctx;
     const gain = ac.createGain();
@@ -289,7 +375,7 @@ export function startAmbient(): void {
     a.connect(ga).connect(gain);
     b.connect(gb).connect(gain);
     fan.connect(lp).connect(gf).connect(gain);
-    gain.connect(master);
+    gain.connect(hum);
     a.start();
     b.start();
     fan.start();

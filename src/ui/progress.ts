@@ -6,6 +6,8 @@ export interface LevelProgress {
   bestOverhead?: number;
   /** Attack levels: fewest ticks to flip the lock bit. */
   bestTicks?: number;
+  /** Distinct patterns that have been run to the end, each as its smallest rotation. */
+  tried?: string[];
   stars?: number;
   failedRuns?: number;
   conceded?: boolean;
@@ -58,6 +60,7 @@ export function recordResult(progress: Progress, id: string, update: LevelProgre
   if (prev.bestOverhead !== undefined && update.bestOverhead !== undefined) {
     next.bestOverhead = Math.min(prev.bestOverhead, update.bestOverhead);
   }
+  if (prev.tried || update.tried) next.tried = [...new Set([...(prev.tried ?? []), ...(update.tried ?? [])])];
   if (prev.bestTicks !== undefined && update.bestTicks !== undefined) {
     next.bestTicks = Math.min(prev.bestTicks, update.bestTicks);
   }

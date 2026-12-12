@@ -1,9 +1,14 @@
+import { ACHIEVEMENTS } from '../../game/achievements';
+import { shareText, starTotals } from '../../game/share';
 import { CHIPS, HANDLER, VENDOR, mapLine } from '../../game/story';
 import { ATTACK_LEVELS, DEFEND_LEVELS, type Level } from '../../levels';
 import { pct } from '../format';
 import { useGame } from '../game';
 import type { Progress } from '../progress';
 import { BenchBackdrop } from './BenchFrame';
+import { CommendationBoard } from './Commendations';
+import { SoundSettings } from './Mixer';
+import { ShareButton } from './ShareButton';
 import { Face } from './Intercom';
 
 /** The sandbox opens once this many attack contracts are closed. */
@@ -94,8 +99,9 @@ function MapChip({ level, index }: { level: Level; index: number }) {
 export function MapScreen() {
   const game = useGame();
   const { progress, settings } = game;
-  const total = ALL.reduce((n, l) => n + (progress[l.id]?.stars ?? 0), 0);
-  const max = (ATTACK_LEVELS.filter((l) => l.solution).length + DEFEND_LEVELS.length) * 3;
+  const { got: total, max } = starTotals(progress);
+  const act1Done = !!progress[ATTACK_LEVELS[ATTACK_LEVELS.length - 1].id]?.completed;
+  const act2Done = !!progress[DEFEND_LEVELS[DEFEND_LEVELS.length - 1].id]?.completed;
   const next = ALL.find((l) => !progress[l.id]?.completed);
   const sandbox = sandboxUnlocked(progress, settings.unlockAll);
   const act2 = isUnlocked(DEFEND_LEVELS[0].id, progress, settings.unlockAll);
@@ -123,9 +129,6 @@ export function MapScreen() {
           <a className="dymo" href="#/manual">
             Manual
           </a>
-          <button type="button" className="dymo sound-dymo" role="switch" aria-checked={!settings.muted} onClick={game.toggleSound}>
-            Sound <span className="state">{settings.muted ? 'off' : 'on'}</span>
-          </button>
         </div>
       </header>
 
@@ -143,6 +146,11 @@ export function MapScreen() {
         <section className="map-act" aria-labelledby="act1">
           <h2 id="act1" className="map-act-title">
             <span className="dymo red">Act 1</span> Red team audit. Break them.
+            {act1Done && (
+              <a className="map-report" href="#/act/1">
+                Read the report
+              </a>
+            )}
           </h2>
           <ol className="map-path">
             {ATTACK_LEVELS.map((l, i) => (
@@ -154,12 +162,24 @@ export function MapScreen() {
         <section className={`map-act ${act2 ? '' : 'sealed'}`} aria-labelledby="act2">
           <h2 id="act2" className="map-act-title">
             <span className="dymo red">Act 2</span> {act2 ? 'Other chair. Design the next chip.' : 'Sealed until The Wall is settled.'}
+            {act2Done && (
+              <a className="map-report" href="#/act/2">
+                Read the report
+              </a>
+            )}
           </h2>
           <ol className="map-path">
             {DEFEND_LEVELS.map((l, i) => (
               <MapChip key={l.id} level={l} index={i} />
             ))}
           </ol>
+        </section>
+
+        <section className="map-medals" aria-labelledby="medals">
+          <h2 id="medals" className="map-act-title">
+            <span className="dymo">Commendations</span> {settings.achievements.length} of {ACHIEVEMENTS.length} earned.
+          </h2>
+          <CommendationBoard earned={settings.achievements} />
         </section>
 
         <section className="map-side" aria-label="Sandbox and settings">
@@ -190,6 +210,15 @@ export function MapScreen() {
                 <span className="map-status locked">Opens after contract {pad2(SANDBOX_AFTER)}.</span>
               </span>
             )}
+          </div>
+          <div className="map-settings">
+            <ShareButton text={shareText(progress, 'Hammer Time, audit in progress')} className="key small" />
+          </div>
+          <div className="map-settings">
+            <SoundSettings />
+            <p className="map-links">
+              <a href="#/mixer">Tune the mix</a>
+            </p>
           </div>
           <div className="map-settings">
             <button type="button" className="toggle" role="switch" aria-checked={settings.unlockAll} onClick={() => game.change({ unlockAll: !settings.unlockAll })}>

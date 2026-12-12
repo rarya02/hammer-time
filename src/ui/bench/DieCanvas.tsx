@@ -10,6 +10,8 @@ interface Props {
   /** Rows a scripted attacker strikes. Marked in the gutter, not clickable. */
   scriptedRows?: readonly number[];
   onRowPick?: (row: number) => void;
+  /** When given, a click on the die picks a cell instead of a row (the sandbox probe). */
+  onCellPick?: (row: number, col: number) => void;
   /** Hide the row gutter: used for the attract mode behind the title. */
   bare?: boolean;
   /** Dim the die a little (title backdrop). */
@@ -50,7 +52,7 @@ function LockGlyph() {
 }
 
 /** The bare die on a canvas, with a gutter of row keys beside it. Drives the controller every frame. */
-export function DieCanvas({ controller, addableRows = [], scriptedRows = [], onRowPick, bare = false, backdrop = false, shakeRef, fxRef }: Props) {
+export function DieCanvas({ controller, addableRows = [], scriptedRows = [], onRowPick, onCellPick, bare = false, backdrop = false, shakeRef, fxRef }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hoverRef = useRef<number | null>(null);
@@ -149,6 +151,12 @@ export function DieCanvas({ controller, addableRows = [], scriptedRows = [], onR
     const row = Math.floor((clientY - rect.top - geo.pad) / geo.cellH);
     return row >= 0 && row < rows ? row : null;
   };
+  const colAt = (clientX: number): number | null => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || !geo) return null;
+    const col = Math.floor((clientX - rect.left - geo.pad) / geo.cellW);
+    return col >= 0 && col < cols ? col : null;
+  };
 
   const focusSibling = (e: KeyboardEvent<HTMLButtonElement>, dir: 1 | -1) => {
     const keys = Array.from(wrapRef.current?.parentElement?.querySelectorAll<HTMLButtonElement>('button.row-key') ?? []);
@@ -210,6 +218,10 @@ export function DieCanvas({ controller, addableRows = [], scriptedRows = [], onR
           aria-hidden="true"
           data-tut="canvas"
           onMouseMove={(e) => {
+            if (onCellPick) {
+              e.currentTarget.style.cursor = 'crosshair';
+              return;
+            }
             const r = rowAt(e.clientY);
             hoverRef.current = r !== null && clickable && addable.has(r) ? r : null;
             e.currentTarget.style.cursor = hoverRef.current !== null ? 'pointer' : 'default';
@@ -217,6 +229,11 @@ export function DieCanvas({ controller, addableRows = [], scriptedRows = [], onR
           onMouseLeave={() => (hoverRef.current = null)}
           onClick={(e) => {
             const r = rowAt(e.clientY);
+            if (onCellPick) {
+              const col = colAt(e.clientX);
+              if (r !== null && col !== null) onCellPick(r, col);
+              return;
+            }
             if (r !== null && clickable && addable.has(r)) onRowPick?.(r);
           }}
         />

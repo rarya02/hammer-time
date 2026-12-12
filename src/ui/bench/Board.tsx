@@ -49,10 +49,14 @@ interface Props {
   scripted?: readonly number[];
   /** Extra controls on the board's strip, such as sandbox presets. */
   strip?: ReactNode;
+  /** A click on the die moves the probe to that cell (the sandbox). */
+  onCellPick?: (row: number, col: number) => void;
+  /** The watched cell is a probe, not a lock bit (the sandbox). */
+  probe?: boolean;
 }
 
 /** The eval board: the chip in its socket with the bare die, the probe, and the big readout above it. */
-export function Board({ controller: c, chip, boot, rows = [], onRowPick, scripted, strip }: Props) {
+export function Board({ controller: c, chip, boot, rows = [], onRowPick, scripted, strip, onCellPick, probe = false }: Props) {
   const boardRef = useRef<HTMLElement>(null);
   const fxRef = useRef<DieFx | null>(null);
   const on = (step: number) => boot >= step;
@@ -86,16 +90,16 @@ export function Board({ controller: c, chip, boot, rows = [], onRowPick, scripte
           <div
             className={`lockled ${on(3) ? 'is-on' : ''} ${flipped ? 'open' : pct < 30 && c.running ? 'low' : ''}`}
             role="meter"
-            aria-label="Lock bit charge"
+            aria-label={probe ? 'Probed cell charge' : 'Lock bit charge'}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
             aria-valuetext={flipped ? 'Flipped' : `${pct} percent left before it flips`}
             data-tut="meter"
           >
-            <span className="silkscreen">Lock charge</span>
+            <span className="silkscreen">{probe ? `Probe r${String(target.row).padStart(2, '0')} c${String(target.col).padStart(2, '0')}` : 'Lock charge'}</span>
             <span className="window">
-              <SevenSeg value={flipped ? 'OPEN' : String(pct).padStart(3, ' ')} on={on(3)} className="big" />
+              <SevenSeg value={flipped ? (probe ? 'FLIP' : 'OPEN') : String(pct).padStart(3, ' ')} on={on(3)} className="big" />
             </span>
             <span className="silkscreen unit-mark">{flipped ? '' : '%'}</span>
           </div>
@@ -136,6 +140,7 @@ export function Board({ controller: c, chip, boot, rows = [], onRowPick, scripte
                     }
                   : undefined
               }
+              onCellPick={onCellPick}
               shakeRef={boardRef}
               fxRef={fxRef}
             />

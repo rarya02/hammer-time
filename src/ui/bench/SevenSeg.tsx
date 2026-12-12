@@ -19,6 +19,8 @@ const SEGMENTS: Record<string, string> = {
   H: 'bcefg',
   L: 'def',
   D: 'bcdeg',
+  F: 'aefg',
+  I: 'ef',
 };
 
 interface Props {

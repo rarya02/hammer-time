@@ -27,6 +27,8 @@ export interface ControllerOptions {
   budget: number | null;
   /** Stop with a 'breached' outcome once this cell flips. */
   target?: Target;
+  /** False to watch the target without stopping when it flips (the sandbox probe). */
+  stopAtTarget?: boolean;
   /** Stop with a 'breached' outcome on any flip (defender mode). */
   stopOnAnyFlip?: boolean;
   /** Pattern is fixed (defender mode) and cannot be edited. */
@@ -120,6 +122,17 @@ export class GameController {
   onTickEvents(fn: (events: readonly SimEvent[], quiet: boolean) => void): () => void {
     this.tickListeners.add(fn);
     return () => this.tickListeners.delete(fn);
+  }
+
+  /**
+   * Watch a different cell without restarting the run: the sandbox probe.
+   * The trace starts again from here.
+   */
+  watch(target: Target): void {
+    this.opts = { ...this.opts, target, stopAtTarget: false };
+    this.trace = [this.lockFraction()];
+    this.save = null;
+    this.notify();
   }
 
   /** Share of the lock bit's charge margin that is left: 1 untouched, 0 once it has flipped. */
@@ -267,6 +280,8 @@ export class GameController {
     const events = this.sim.step(row);
     const after = this.lockFraction();
     this.trace.push(after);
+    // A run with no budget can go on for ever. Keep the recent past only.
+    if (this.opts.budget === null && this.trace.length > 2048) this.trace.splice(0, 1024);
     if (this.opts.target && after > before + 1e-9 && before < 1 && (this.save === null || before < this.save.low - 1e-9)) {
       // The lock bit was just filled back up. Remember how low it was, and what did it.
       // The first time it gets that low is the one kept: later windows only repeat it.
@@ -288,7 +303,7 @@ export class GameController {
     for (const e of events) {
       if (e.type !== 'flip') continue;
       const hitTarget = target && e.row === target.row && e.col === target.col;
-      if (hitTarget || this.opts.stopOnAnyFlip) {
+      if ((hitTarget && this.opts.stopAtTarget !== false) || this.opts.stopOnAnyFlip) {
         this.finish('breached');
         this.announcement = `${hitTarget ? 'Target bit' : 'Bit'} at row ${e.row}, column ${e.col} flipped on tick ${e.tick}.`;
         return;

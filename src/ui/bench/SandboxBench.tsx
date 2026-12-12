@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { COLLATERAL_FLIPS } from '../../game/achievements';
 import { SANDBOX_BRIEF, SANDBOX_CHIP } from '../../game/story';
 import { SANDBOX_PRESETS, SANDBOX_START, type SandboxPreset } from '../../levels';
 import { Simulation, type DefenseSpec, type SimConfig } from '../../sim';
 import { Announcer } from '../Announcer';
+import { useGame } from '../game';
 import { DefenseControls, Slider } from '../DefenseControls';
 import { sfx } from '../sound';
 import { useController } from '../useController';
@@ -14,15 +16,27 @@ import { Deck } from './Deck';
 import { DefenseUnit } from './DefenseUnit';
 import { Intercom } from './Intercom';
 import { Readout } from './Readout';
-import { CountersUnit } from './Units';
+import { CountersUnit, ScopeUnit } from './Units';
+
+const START_PROBE = { row: 8, col: 16 };
 
 /** The test socket: every row is yours and every parameter is exposed. Nothing here counts. */
 export function SandboxBench() {
+  const game = useGame();
   const [config, setConfig] = useState<SimConfig>(SANDBOX_START);
   const [spec, setSpec] = useState<DefenseSpec>({ id: 'none' });
   const [preset, setPreset] = useState<SandboxPreset | null>(null);
+  const [probe, setProbe] = useState(START_PROBE);
   const factory = useCallback(() => new Simulation(config, spec), [config, spec]);
-  const c = useController(factory, { budget: null, maxPatternLength: 16 }, 'sandbox');
+  // The probe watches one cell for the oscilloscope. Unlike a lock bit, its flip does not end the run.
+  const c = useController(factory, { budget: null, maxPatternLength: 16, target: START_PROBE, stopAtTarget: false }, 'sandbox');
+
+  // Keep the probe on the chip when the chip shrinks, and follow it when it moves.
+  const row = Math.min(probe.row, config.rows - 1);
+  const col = Math.min(probe.col, config.cols - 1);
+  useEffect(() => {
+    if (c.target?.row !== row || c.target?.col !== col) c.watch({ row, col });
+  }, [c, row, col]);
   const boot = useBoot();
   const allRows = useMemo(() => Array.from({ length: config.rows }, (_, r) => r), [config.rows]);
 
@@ -35,6 +49,7 @@ export function SandboxBench() {
     () =>
       c.onTickEvents((events, quiet) => {
         if (quiet) return;
+        if (c.sim.stats.flips >= COLLATERAL_FLIPS) game.award(['collateral']);
         for (const e of events) {
           if (e.type === 'activate' && c.speed < 30) sfx.hit(0.2);
           else if (e.type === 'fullRefresh') sfx.refresh();
@@ -48,6 +63,7 @@ export function SandboxBench() {
     setConfig(p.config);
     setSpec(p.defense);
     setPreset(p);
+    setProbe((prev) => ({ row: p.victimRow, col: prev.col }));
     c.setPattern(p.pattern);
     c.reset();
   };
@@ -74,7 +90,7 @@ export function SandboxBench() {
   return (
     <BenchFrame
       className={`${on(BOOT_DONE) ? 'booted' : 'booting'} ${live ? 'is-live' : ''}`}
-      mainClass="with-bay no-scope defended"
+      mainClass="with-bay defended"
       slip={<ContractSlip title="Sandbox: free play" chip={SANDBOX_CHIP} goal="Every row is yours. Changing a parameter resets the run." />}
     >
       <Announcer controller={c} />
@@ -85,6 +101,12 @@ export function SandboxBench() {
         <span className="screw tl" aria-hidden="true" />
         <span className="screw tr" aria-hidden="true" />
         <DefenseControls spec={spec} allowed={['none', 'refreshRate', 'para', 'trr', 'graphene']} onChange={setSpec} idPrefix="sandbox" disabled={c.running} />
+        <fieldset className="params">
+          <legend>Probe</legend>
+          <p className="bay-note">Click any cell on the die to move the probe there.</p>
+          <Slider id="sb-probe-row" label="Probe row" min={0} max={config.rows - 1} step={1} value={row} onChange={(v) => setProbe({ row: v, col })} />
+          <Slider id="sb-probe-col" label="Probe column" min={0} max={config.cols - 1} step={1} value={col} onChange={(v) => setProbe({ row, col: v })} />
+        </fieldset>
         <fieldset className="params" disabled={c.running}>
           <legend>Memory</legend>
           <Slider id="sb-rows" label="Rows" min={4} max={32} step={1} value={config.rows} onChange={(v) => set('rows', v)} />
@@ -134,6 +156,8 @@ export function SandboxBench() {
         boot={boot}
         rows={allRows}
         onRowPick={(r) => c.addRow(r)}
+        onCellPick={(r, cc) => setProbe({ row: r, col: cc })}
+        probe
         strip={
           <div className="presets" role="group" aria-label="Load a preset">
             {SANDBOX_PRESETS.map((p) => (
@@ -148,13 +172,14 @@ export function SandboxBench() {
       </div>
 
       <div className="bench-col right">
+      <ScopeUnit controller={c} on={on(2)} title={`Probe r${String(row).padStart(2, '0')} c${String(col).padStart(2, '0')}`} />
       <aside className="rack" aria-label="Instruments">
         <CountersUnit
           on={on(3)}
           cells={[
             { label: 'Tick', value: String(stats.ticks % 10000).padStart(4, '0') },
+            { label: 'Flips', value: String(Math.min(999, stats.flips)).padStart(3, ' '), color: '#ff3d81' },
             { label: 'Refresh in', value: String(Math.min(999, c.sim.ticksUntilRefresh)).padStart(3, '0'), color: '#ffb547' },
-            { label: 'Overhead', value: String(Math.min(999, Math.round(stats.overheadPct))).padStart(3, ' '), color: '#7dffb0', note: '%' },
           ]}
         />
         <DefenseUnit info={c.sim.defense.inspect()} on={on(3)} />

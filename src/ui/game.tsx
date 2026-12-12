@@ -13,10 +13,12 @@ export interface Game {
   go: (hash: string) => void;
   /** Merge a result into a level's progress. Closing a level also files what it taught. */
   record: (levelId: string, update: LevelProgress) => void;
-  /** Count a failed run. */
-  failed: (levelId: string) => void;
+  /** Count a failed run, and remember the pattern it used. */
+  failed: (levelId: string, pattern?: readonly number[]) => void;
   /** File mechanics in the Field Manual. */
   learn: (ids: readonly string[]) => void;
+  /** Hand out commendations. Ones already earned are ignored. */
+  award: (ids: readonly string[]) => void;
 }
 
 export const GameContext = createContext<Game | null>(null);

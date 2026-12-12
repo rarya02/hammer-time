@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { COLLATERAL_FLIPS, earnedByWin } from '../../game/achievements';
 import { explainHeld } from '../../game/explain';
 import { attackPar, attackStars, luckDecidesTicks } from '../../game/stars';
 import { SHOW_ME_LINE, TUTORIAL_ROW, briefFor, chipFor } from '../../game/story';
-import type { AttackLevel } from '../../levels';
+import { ATTACK_LEVELS, type AttackLevel } from '../../levels';
 import { Simulation } from '../../sim';
 import { Announcer } from '../Announcer';
 import { useGame } from '../game';
@@ -55,6 +56,8 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
   const tut = useTutorial(c, guided);
   const guidedRef = useRef(guided);
   guidedRef.current = guided;
+  const hintsUsedRef = useRef(false);
+  const lastLevel = ATTACK_LEVELS[ATTACK_LEVELS.length - 1].id === level.id;
 
   const chip = chipFor(level.id);
   const brief = briefFor(level.id);
@@ -66,6 +69,7 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
   useEffect(() => {
     let n = 0;
     return c.onTickEvents((events, quiet) => {
+      if (c.sim.stats.flips >= COLLATERAL_FLIPS) game.award(['collateral']);
       if (quiet) return;
       for (const e of events) {
         if (e.type === 'activate') {
@@ -84,12 +88,13 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
       if (o === 'breached') {
         const b = attackStars(level, c.sim.currentTick, c.pattern);
         game.record(level.id, { completed: true, stars: b.stars, bestTicks: c.sim.currentTick });
+        game.award(earnedByWin({ levelId: level.id, pattern: c.pattern, hintsUsed: hintsUsedRef.current, guided: guidedRef.current }));
         timer = window.setTimeout(() => sfx.vault(), 240);
         // During the tutorial the sheet waits for Finish.
         if (!guidedRef.current) setResult({ kind: 'breached', delay: reduced ? 0 : 1500 });
       }
       if (o === 'exhausted') {
-        game.failed(level.id);
+        game.failed(level.id, c.pattern);
         setResult({ kind: 'held', delay: reduced ? 0 : 450 });
       }
     });
@@ -130,6 +135,7 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
       : null,
   );
 
+  hintsUsedRef.current = hints.used;
   const sheetOpen = result.kind !== 'none';
   useShortcuts(
     {
@@ -263,7 +269,7 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
         actions={
           hasNext ? (
             <button type="button" className="key primary" onClick={onNext}>
-              Next
+              {lastLevel ? 'Close Act 1' : 'Next'}
             </button>
           ) : null
         }

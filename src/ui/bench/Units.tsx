@@ -3,15 +3,15 @@ import { Scope } from './Scope';
 import { SevenSeg } from './SevenSeg';
 
 /** The oscilloscope in its casing. On a phone it rides at the top of the screen for the whole run. */
-export function ScopeUnit({ controller: c, on }: { controller: GameController; on: boolean }) {
-  const flipped = c.outcome === 'breached' && !!c.target && c.sim.isFlipped(c.target.row, c.target.col);
+export function ScopeUnit({ controller: c, on, title = 'Lock bit charge' }: { controller: GameController; on: boolean; title?: string }) {
+  const flipped = !!c.target && c.sim.isFlipped(c.target.row, c.target.col);
   const pct = Math.round(c.lockFraction() * 100);
   return (
     <section className={`unit scope ${on ? 'is-on' : ''}`} aria-label="Oscilloscope">
       <span className="screw tl" aria-hidden="true" />
       <span className="screw tr" aria-hidden="true" />
       <div className="scope-head">
-        <h2 className="legend">Lock bit charge</h2>
+        <h2 className="legend">{title}</h2>
         {/* On a phone the big readout scrolls away with the chip, so the scope carries its own. */}
         <span className="window scope-pct" aria-hidden="true">
           <SevenSeg value={flipped ? 'OPEN' : String(pct).padStart(3, ' ')} on={on} />

@@ -154,6 +154,20 @@ export function mapLine(next: { kind: 'attack' | 'defend'; name: string } | null
   return `${next.name} is next. ${VENDOR.mark} is confident. They usually are.`;
 }
 
+/** PARITY's closing message at the end of each act. */
+export const ACT_END: Record<1 | 2, string[]> = {
+  1: [
+    'Six chips open, one that would not. That is a better record than Corvane deserves.',
+    'They read your report. Then they read it again.',
+    'Now they want you to build the next one. Same bench. Other chair.',
+  ],
+  2: [
+    'Three designs, and the vault stayed shut every time.',
+    'Corvane is calling it ADAMANT. I am calling it done.',
+    'The bench is yours. Break whatever you like. Nobody is paying for it now.',
+  ],
+};
+
 /** After "Show me" loads a working answer. */
 export const SHOW_ME_LINE = 'Loaded one that works. Press Run and watch what it does.';
 

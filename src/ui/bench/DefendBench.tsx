@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { earnedByWin } from '../../game/achievements';
 import { explainBreach } from '../../game/explain';
 import { briefFor, chipFor } from '../../game/story';
 import { PARA_SEEDS, evaluateDefense, type DefendLevel, type DefenseVerdict } from '../../levels';
@@ -26,6 +27,8 @@ interface Props {
   level: DefendLevel;
   number: number;
   hasNext: boolean;
+  /** The last design: its Next closes Act 2. */
+  last?: boolean;
   onNext: () => void;
 }
 
@@ -38,7 +41,7 @@ type Result =
   | { kind: 'seeds'; verdict: DefenseVerdict };
 
 /** A design job on the bench: a scripted attacker hammers the chip, and the player picks and tunes its defense. */
-export function DefendBench({ level, number, hasNext, onNext }: Props) {
+export function DefendBench({ level, number, hasNext, last = false, onNext }: Props) {
   const game = useGame();
   const progress = game.progress[level.id];
   const [spec, setSpec] = useState<DefenseSpec>(level.startDefense);
@@ -52,6 +55,7 @@ export function DefendBench({ level, number, hasNext, onNext }: Props) {
   const boot = useBoot();
   const [result, setResult] = useState<Result>({ kind: 'none' });
   const lastFlip = useRef(-1);
+  const hintsUsedRef = useRef(false);
   const chip = chipFor(level.id);
   const brief = briefFor(level.id);
 
@@ -90,6 +94,7 @@ export function DefendBench({ level, number, hasNext, onNext }: Props) {
         const verdict = evaluateDefense(level, spec);
         if (verdict.held) {
           game.record(level.id, { completed: true, stars: verdict.stars, ...(verdict.sizing.sound ? { bestOverhead: verdict.overheadPct } : {}) });
+          game.award(earnedByWin({ levelId: level.id, hintsUsed: hintsUsedRef.current, guided: false }));
           setResult({ kind: 'held', verdict });
         } else {
           game.failed(level.id);
@@ -110,6 +115,7 @@ export function DefendBench({ level, number, hasNext, onNext }: Props) {
     setResult({ kind: 'none' });
   });
 
+  hintsUsedRef.current = hints.used;
   const sheetOpen = result.kind !== 'none';
   useShortcuts(
     {
@@ -169,7 +175,7 @@ export function DefendBench({ level, number, hasNext, onNext }: Props) {
           <>
             {hasNext && (
               <button type="button" className="key primary" onClick={onNext}>
-                Next design
+                {last ? 'Close Act 2' : 'Next design'}
               </button>
             )}
             <button type="button" className={`key ${hasNext ? '' : 'primary'}`} onClick={retry}>

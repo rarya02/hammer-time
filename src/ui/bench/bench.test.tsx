@@ -25,7 +25,7 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-const DONE = { muted: true, tutorialDone: true, seen: [], unlockAll: false };
+const DONE = { muted: true, tutorialDone: true, seen: [], unlockAll: false, volume: 0.8, hum: true, achievements: [], mix: {} };
 function open(hash: string, progress: Record<string, unknown> = {}, settings: Record<string, unknown> = DONE) {
   localStorage.setItem('hammer-time:settings:v1', JSON.stringify(settings));
   localStorage.setItem('hammer-time:progress:v1', JSON.stringify(progress));
@@ -138,7 +138,7 @@ describe('new mechanics', () => {
     expect(saved('settings').seen).toContain('trr');
     // It does not block play.
     click(/Row 5, attacker/);
-    click('Got it');
+    click(/^Got it/);
     expect(screen.queryByRole('complementary', { name: 'New on this chip' })).toBeNull();
     await go('#/bench');
     await go('#/attack/table-flood');
@@ -243,7 +243,9 @@ describe('failing on a defended chip', () => {
     click('Concede');
     expect(sheet()!.textContent).toContain('Misra-Gries');
     expect(saved('progress')['the-wall']).toMatchObject({ completed: true, conceded: true });
-    expect(has('Next')).toBe(true);
+    expect(has('Close Act 1')).toBe(true);
+    click('Close Act 1');
+    expect(window.location.hash).toBe('#/act/1');
   });
 });
 
@@ -286,5 +288,160 @@ describe('defender results', () => {
     const p = saved('progress')['hold-the-line'];
     expect(p.completed).toBe(true);
     expect(p.stars).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('callouts and the keyboard', () => {
+  it('puts Got it first in the page, and Escape or a free Enter dismisses the callout', () => {
+    open('#/attack/table-flood');
+    const main = document.getElementById('main')!;
+    const firstControl = main.querySelector<HTMLElement>('button, a, input');
+    expect(firstControl!.textContent).toMatch(/^Got it/);
+    fireEvent.keyDown(main, { key: 'Escape' });
+    expect(screen.queryByRole('complementary', { name: 'New on this chip' })).toBeNull();
+    cleanup();
+
+    open('#/attack/table-flood', {}, { ...DONE, seen: [] });
+    // The callout was seen on the previous visit, so open a chip with something else new.
+    cleanup();
+    open('#/attack/half-double');
+    expect(screen.getByRole('complementary', { name: 'New on this chip' })).toBeTruthy();
+    // Enter on a row key adds the row; it does not dismiss anything.
+    fireEvent.keyDown(screen.getByRole('button', { name: /Row 4, attacker/ }), { key: 'Enter' });
+    expect(screen.getByRole('complementary', { name: 'New on this chip' })).toBeTruthy();
+    fireEvent.keyDown(document.getElementById('main')!, { key: 'Enter' });
+    expect(screen.queryByRole('complementary', { name: 'New on this chip' })).toBeNull();
+  });
+});
+
+describe('commendations', () => {
+  it('awards Be a crowd and Unassisted for Table Flood with three rows and no hints, with a toast', () => {
+    open('#/attack/table-flood');
+    click(/Row 5, attacker/);
+    click(/Row 7, attacker/);
+    click(/Row 11, attacker/);
+    click('Skip to end');
+    expect(saved('settings').achievements).toEqual(expect.arrayContaining(['crowd', 'unassisted']));
+    const toast = document.querySelector('.toast-dock')!;
+    expect(toast.getAttribute('aria-live')).toBe('polite');
+    expect(toast.textContent).toMatch(/Be a crowd|Unassisted/);
+  });
+
+  it('does not award Unassisted after a hint', () => {
+    open('#/attack/sandwich');
+    click('Hint');
+    click(/Row 5, attacker/);
+    click(/Row 7, attacker/);
+    click('Skip to end');
+    expect(saved('progress').sandwich.completed).toBe(true);
+    expect(saved('settings').achievements).not.toContain('unassisted');
+  });
+
+  it('remembers the patterns tried on The Wall and awards Stubborn for five before conceding', () => {
+    open('#/attack/the-wall');
+    const patterns = [[5], [5, 7], [4, 8], [3, 9], [5, 7, 11], [7, 5]];
+    for (const p of patterns) {
+      for (const r of p) click(new RegExp(`^Row ${r}, attacker`));
+      click('Skip to end');
+      click('Try again');
+      while (document.querySelector('.jack.lit')) fireEvent.click(document.querySelector('.jack.lit')!);
+    }
+    // [7, 5] is [5, 7] started one step later, so it does not count twice.
+    expect(saved('progress')['the-wall'].tried).toHaveLength(5);
+    click(/^Row 5, attacker/);
+    click('Skip to end');
+    click('Concede');
+    expect(saved('settings').achievements).toEqual(expect.arrayContaining(['other-chair', 'stubborn']));
+  });
+
+  it('shows every commendation on the map as a card, stamped once earned', () => {
+    open('#/bench', {}, { ...DONE, achievements: ['crowd'] });
+    const cards = document.querySelectorAll('.medal');
+    expect(cards.length).toBe(8);
+    expect(document.querySelectorAll('.medal.earned').length).toBe(1);
+    expect(screen.getByText(/1 of 8 earned/)).toBeTruthy();
+  });
+});
+
+describe('end of an act', () => {
+  const act1 = () => ({
+    ...cleared(...ATTACK_LEVELS.slice(0, 6).map((l) => l.id)),
+    'the-wall': { completed: true, conceded: true },
+  });
+
+  it('closes Act 1 with PARITY, the stars, what opened and a share button', () => {
+    open('#/act/1', act1());
+    expect(screen.getByRole('heading', { name: 'Act 1: the audit', level: 1 })).toBeTruthy();
+    expect(document.querySelector('.report-parity')!.textContent).toContain('Same bench. Other chair.');
+    expect(document.querySelector('.report-total')!.textContent).toMatch(/18 of 18\s+stars in Act 1/);
+    expect(document.querySelector('.report-unlocked')!.textContent).toContain('Act 2');
+    expect(screen.getByRole('link', { name: 'Continue to Act 2' }).getAttribute('href')).toBe('#/defend/hold-the-line');
+    expect(has('Share result')).toBe(true);
+  });
+
+  it('closes Act 2 after the last design', () => {
+    open('#/act/2', { ...act1(), ...cleared(...DEFEND_LEVELS.map((l) => l.id)) });
+    expect(screen.getByRole('heading', { name: 'Act 2: the redesign', level: 1 })).toBeTruthy();
+    expect(document.querySelector('.report-total')!.textContent).toMatch(/9 of 9\s+stars in Act 2\. 27 of 27/);
+  });
+
+  it('keeps the report closed until the act is done', () => {
+    open('#/act/2', act1());
+    expect(screen.getByText(/This report is not written yet/)).toBeTruthy();
+    expect(document.querySelector('.report-parity')).toBeNull();
+  });
+
+  it('copies the result and says so', async () => {
+    let copied = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t: string) => ((copied = t), Promise.resolve()) } });
+    open('#/act/1', act1());
+    click('Share result');
+    await waitFor(() => expect(has('Copied')).toBe(true));
+    expect(copied.split('\n')[0]).toBe('Hammer Time, Act 1 closed');
+    expect(copied).toContain('https://rarya02.github.io/hammer-time/');
+    expect(screen.getByText('Result copied to the clipboard.')).toBeTruthy();
+  });
+
+  it('shows the text to copy by hand when the clipboard is refused', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('no')) } });
+    open('#/bench');
+    click('Share result');
+    await waitFor(() => expect(document.querySelector('.share-manual textarea')).not.toBeNull());
+    expect((document.querySelector('.share-manual textarea') as HTMLTextAreaElement).value).toContain('of 27 stars');
+  });
+});
+
+describe('sandbox probe', () => {
+  it('watches any cell without stopping the run when it flips', () => {
+    open('#/sandbox');
+    const meter = () => screen.getByRole('meter', { name: 'Probed cell charge' });
+    expect(meter()).toBeTruthy();
+    fireEvent.change(document.getElementById('sb-probe-row')!, { target: { value: '6' } });
+    fireEvent.change(document.getElementById('sb-probe-col')!, { target: { value: '3' } });
+    expect(document.querySelector('.board-strip')!.textContent).toContain('Probe r06 c03');
+    click(/^Row 7, attacker/);
+    for (let i = 0; i < 20; i++) click('Step');
+    expect(Number(meter().getAttribute('aria-valuenow'))).toBeLessThan(100);
+    // No budget and no stop: Skip to end runs ten windows.
+    click('Skip to end');
+    expect(document.querySelector('.stat-grid dd')!.textContent).toBe('660');
+  });
+});
+
+describe('sound settings', () => {
+  it('remembers the volume and the hum switch from the map', () => {
+    open('#/bench');
+    fireEvent.change(document.getElementById('volume')!, { target: { value: '0.35' } });
+    fireEvent.click(screen.getByRole('switch', { name: /Bench hum/ }));
+    expect(saved('settings')).toMatchObject({ volume: 0.35, hum: false });
+  });
+
+  it('has a mixer that remembers per sound levels and copies the table', () => {
+    open('#/mixer');
+    fireEvent.change(document.getElementById('mix-hit')!, { target: { value: '1.4' } });
+    expect(saved('settings').mix).toEqual({ hit: 1.4 });
+    expect(document.querySelector('.mixer-code')!.textContent).toContain('hit: 1.4,');
+    click('Reset to the code');
+    expect(saved('settings').mix).toEqual({});
   });
 });

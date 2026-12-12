@@ -68,7 +68,19 @@ export function BenchFrame({ className = '', mainClass = '', levelId, quiet = fa
     if (levelId) game.learn(learnedByOpening(levelId));
   }, [levelId]);
 
-  useShortcuts({ m: () => setManual(true) }, !manual && !overlay);
+  // Dismissing hands focus back to the page, so the next Tab reaches the chip.
+  const dismiss = () => {
+    setDismissed((n) => n + 1);
+    window.setTimeout(() => document.getElementById('main')?.focus({ preventScroll: true }), 0);
+  };
+  useShortcuts(
+    {
+      m: () => setManual(true),
+      // Enter on a focused control still does what that control does; only a free Enter dismisses.
+      ...(callout ? { Escape: dismiss, Enter: dismiss } : {}),
+    },
+    !manual && !overlay,
+  );
 
   const hasCleared = Object.values(game.progress).some((p) => p.completed);
   const newHere = levelId !== FIRST && game.tutorialOnOffer && !hasCleared && !bannerGone;
@@ -104,20 +116,20 @@ export function BenchFrame({ className = '', mainClass = '', levelId, quiet = fa
           </button>
         </p>
       )}
-      {callout && (
-        <aside className="paper note-strip callout" aria-label="New on this chip">
-          <span className="callout-tag">New</span>
-          <p>
-            <b>{callout.title}.</b> {callout.line}
-          </p>
-          <span className="callout-filed">Filed in the Field Manual.</span>
-          <button type="button" className="key small" onClick={() => setDismissed((n) => n + 1)}>
-            Got it
-          </button>
-        </aside>
-      )}
-
       <main id="main" className={`bench-main ${mainClass}`} tabIndex={-1} inert={!!overlay}>
+        {/* The first thing in the page after the header, so it is the next Tab stop when a level opens. */}
+        {callout && (
+          <aside className="paper note-strip callout" aria-label="New on this chip">
+            <span className="callout-tag">New</span>
+            <p>
+              <b>{callout.title}.</b> {callout.line}
+            </p>
+            <span className="callout-filed">Filed in the Field Manual.</span>
+            <button type="button" className="key small" onClick={dismiss}>
+              Got it <kbd className="keycap">Esc</kbd>
+            </button>
+          </aside>
+        )}
         {children}
       </main>
 
