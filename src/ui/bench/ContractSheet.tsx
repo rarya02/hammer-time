@@ -1,5 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import type { StarBreakdown } from '../../game/stars';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { VENDOR, type ChipInfo } from '../../game/story';
 import { prefersReducedMotion } from '../motion';
 import { sfx } from '../sound';
@@ -21,23 +20,25 @@ export function ManualHead({ chip }: { chip: ChipInfo }) {
 }
 
 interface SlipProps {
-  number: number;
+  /** "Contract 01", "Design 02", "Sandbox". */
+  title: string;
   chip: ChipInfo;
-  parTicks: number | null;
+  /** One line: what to do, and par. */
+  goal: ReactNode;
+  /** Best stars so far. */
   best?: number;
 }
 
 /** The contract, lying at the top of the bench during play. */
-export function ContractSlip({ number, chip, parTicks, best }: SlipProps) {
+export function ContractSlip({ title, chip, goal, best }: SlipProps) {
   return (
     <div className="paper slip">
       <p className="slip-title">
-        <b>Contract {String(number).padStart(2, '0')}</b> {VENDOR.mark} {chip.code} {chip.name}, {chip.year}
+        <b>{title}</b> {VENDOR.mark} {chip.code} {chip.name}, {chip.year}
       </p>
       <ManualHead chip={chip} />
       <p className="slip-goal">
-        Flip the lock bit. Do not touch its row.
-        {parTicks !== null && <> Par: {parTicks} ticks.</>}
+        {goal}
         {best !== undefined && best > 0 && (
           <span className="slip-stars" aria-label={`Best so far: ${best} of 3 stars`}>
             {' '}
@@ -50,22 +51,36 @@ export function ContractSlip({ number, chip, parTicks, best }: SlipProps) {
   );
 }
 
+export interface SheetStar {
+  got: boolean;
+  label: string;
+}
+
 interface ResultProps {
-  kind: 'breached' | 'held';
-  number: number;
+  /** Good news is stamped in red, bad news in black. */
+  tone: 'good' | 'bad';
+  /** The word on the stamp. */
+  stamp: string;
+  /** The same result in words, for screen readers. */
+  status: string;
+  /** Under the stamp: which contract. */
+  label: string;
   chip: ChipInfo;
-  /** Ticks the run took. */
-  ticks: number;
-  budget: number;
-  patternLength: number;
-  breakdown: StarBreakdown | null;
-  /** Why the vault held, in plain words. */
+  facts: [string, string][];
+  /** Three, in order. Omit when the result earns no stars. */
+  stars?: SheetStar[];
+  /** Why it went the way it did, in plain words. */
   reason?: string;
-  /** What just happened, from the level. */
+  /** The decisive moment: a plot, the defense's table as it stood. */
+  evidence?: ReactNode;
+  /** A warning about a win, such as a defense that is too small for its class. */
+  caveat?: ReactNode;
   debrief?: string;
   /** The handler's pencil note. */
   note: readonly string[];
   actions: ReactNode;
+  /** Milliseconds before the sheet arrives, while the moment on the chip plays out. */
+  delay?: number;
 }
 
 const STAMP_AT = 520;
@@ -76,94 +91,94 @@ const STAR_GAP = 330;
  * The contract sheet after a run: the result gets stamped on it, and on a
  * win the stars land one at a time. Sounds are timed to the animation.
  */
-export function ResultSheet({ kind, number, chip, ticks, budget, patternLength, breakdown, reason, debrief, note, actions }: ResultProps) {
+export function ResultSheet({ tone, stamp, status, label, chip, facts, stars, reason, evidence, caveat, debrief, note, actions, delay = 0 }: ResultProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const stars = kind === 'breached' ? (breakdown?.stars ?? 1) : 0;
+  const won = stars ? stars.filter((s) => s.got).length : 0;
 
   useEffect(() => {
     const quick = prefersReducedMotion();
     const timers: number[] = [];
-    const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, quick ? Math.min(ms, 60) : ms));
+    const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, quick ? Math.min(ms, 60) : delay + ms));
     at(STAMP_AT, () => {
       sfx.stamp();
       if (!quick) ref.current?.classList.add('thud');
     });
-    if (kind === 'held') at(STAMP_AT + 260, () => sfx.fail());
-    for (let i = 0; i < stars; i++) at(STAR_AT + i * STAR_GAP, () => sfx.star(i));
+    if (tone === 'bad') at(STAMP_AT + 260, () => sfx.fail());
+    let landed = 0;
+    stars?.forEach((s, i) => {
+      if (s.got) at(STAR_AT + i * STAR_GAP, () => sfx.star(landed++));
+    });
+    // The sheet's first key takes focus once it has arrived, so Enter moves on.
+    at(80, () => ref.current?.querySelector<HTMLElement>('.sheet-actions .key')?.focus({ preventScroll: true }));
     return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [kind, stars]);
+    // The sheet is mounted once per result.
+  }, []);
 
-  const win = kind === 'breached';
-  const starRows = [
-    { got: win, label: 'Lock bit flipped' },
-    { got: win && !!breakdown?.inTime, label: breakdown?.par ? `In ${breakdown.par.ticks} ticks or fewer` : 'In par ticks' },
-    { got: win && !!breakdown?.short, label: breakdown?.par ? `Pattern of ${breakdown.par.length} or shorter` : 'Short pattern' },
-  ];
+  const ms = (n: number): CSSProperties => ({ animationDelay: `${delay + n}ms` });
 
   return (
-    <section ref={ref} className={`paper result-sheet ${kind}`} aria-label={win ? 'Contract closed' : 'Vault held'}>
-      <div className="sheet-frame">
-        <header className="sheet-head">
-          <p className="sheet-vendor">{VENDOR.full}</p>
-          <ManualHead chip={chip} />
-        </header>
+    <div className="sheet-layer" style={ms(0)}>
+      <section ref={ref} className={`paper result-sheet ${tone}`} aria-label={status} style={ms(0)}>
+        <div className="sheet-frame">
+          <header className="sheet-head">
+            <p className="sheet-vendor">{VENDOR.full}</p>
+            <ManualHead chip={chip} />
+          </header>
 
-        <p className={`stamp ${win ? 'breached' : 'held'}`} style={{ animationDelay: `${STAMP_AT - 180}ms` }}>
-          {win ? 'BREACHED' : 'HELD'}
-          <small>
-            Contract {String(number).padStart(2, '0')} / {chip.code} {chip.name}
-          </small>
-        </p>
-        {/* The words screen readers and tests look for. */}
-        <p className="visually-hidden" role="status">
-          {win ? 'BREACHED' : 'TARGET HELD'}
-        </p>
+          <p className={`stamp ${tone}`} style={ms(STAMP_AT - 180)} aria-hidden="true">
+            {stamp}
+            <small>{label}</small>
+          </p>
+          <p className="visually-hidden" role="status">
+            {status}
+          </p>
 
-        <table className="sheet-table">
-          <tbody>
-            <tr>
-              <th scope="row">Lock bit</th>
-              <td>{win ? `flipped on tick ${ticks}` : `held for all ${budget} ticks`}</td>
-            </tr>
-            <tr>
-              <th scope="row">Pattern</th>
-              <td>
-                {patternLength} {patternLength === 1 ? 'row' : 'rows'}, looped
-              </td>
-            </tr>
-          </tbody>
-        </table>
+          <table className="sheet-table">
+            <tbody>
+              {facts.map(([k, v]) => (
+                <tr key={k}>
+                  <th scope="row">{k}</th>
+                  <td>{v}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
-        {win && (
-          <ol className="sheet-stars" aria-label={`${stars} of 3 stars`}>
-            {starRows.map((s, i) => (
-              <li key={i} className={s.got ? 'got' : 'missed'}>
-                <span className="star" aria-hidden="true" style={s.got ? { animationDelay: `${STAR_AT + i * STAR_GAP - 120}ms` } : undefined}>
-                  {s.got ? '★' : '☆'}
-                </span>
-                <span className="star-label">
-                  {s.label}
-                  <span className="visually-hidden">{s.got ? ': earned' : ': not earned'}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
+          {stars && (
+            <ol className="sheet-stars" aria-label={`${won} of 3 stars`}>
+              {stars.map((s, i) => (
+                <li key={i} className={s.got ? 'got' : 'missed'}>
+                  <span className="star" aria-hidden="true" style={s.got ? ms(STAR_AT + i * STAR_GAP - 120) : undefined}>
+                    {s.got ? '★' : '☆'}
+                  </span>
+                  <span className="star-label">
+                    {s.label}
+                    <span className="visually-hidden">{s.got ? ': earned' : ': not earned'}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
 
-        {reason && <p className="sheet-reason">{reason}</p>}
-        {debrief && (
-          <>
-            <h3 className="sheet-h">What just happened</h3>
-            <p className="sheet-body">{debrief}</p>
-          </>
-        )}
+          {reason && <p className="sheet-reason">{reason}</p>}
+          {caveat}
+          {evidence && <div className="sheet-evidence">{evidence}</div>}
+          {debrief && (
+            <>
+              <h3 className="sheet-h">What just happened</h3>
+              <p className="sheet-body">{debrief}</p>
+            </>
+          )}
 
-        <p className="pencil-note sheet-note">
-          {note.join(' ')} <span className="sig">P.</span>
-        </p>
+          {note.length > 0 && (
+            <p className="pencil-note sheet-note">
+              {note.join(' ')} <span className="sig">P.</span>
+            </p>
+          )}
 
-        <div className="sheet-actions">{actions}</div>
-      </div>
-    </section>
+          <div className="sheet-actions">{actions}</div>
+        </div>
+      </section>
+    </div>
   );
 }
