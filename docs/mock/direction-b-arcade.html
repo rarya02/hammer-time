@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Direction B: arcade cabinet</title>
+    <style>
+      /* Layout: an arcade cabinet face. A lit marquee on top, one big tube in the middle with the grid
+         as the playfield and a chunky HUD around it, and a control panel with fat buttons underneath. */
+      :root {
+        --void: #0b0418;
+        --tube: #120a2a;
+        --ink: #05020c; /* every outline */
+        --cyan: #22e6ff; /* charge */
+        --cyan-lo: #0a6f8f;
+        --yellow: #ffe14a; /* your rows, your hits */
+        --orange: #ff8a1f;
+        --pink: #ff3fb4; /* the lock, and danger */
+        --lime: #a6ff4d; /* refresh */
+        --white: #fff8ec;
+        --big: 'Jersey 10', 'Courier New', monospace;
+        --small: 'Silkscreen', 'Courier New', monospace;
+      }
+      @font-face { font-family: 'Jersey 10'; src: url('./fonts/jersey-10-latin-400-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Silkscreen'; font-weight: 400; src: url('./fonts/silkscreen-latin-400-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Silkscreen'; font-weight: 700; src: url('./fonts/silkscreen-latin-700-normal.woff2') format('woff2'); }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      #stage { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; overflow: hidden; background: var(--void); font-family: var(--small); color: var(--white); image-rendering: pixelated; }
+      .abs { position: absolute; }
+
+      /* Cabinet side art */
+      .side { top: 0; bottom: 0; width: 46px; background: repeating-linear-gradient(-45deg, var(--pink) 0 22px, var(--ink) 22px 30px, var(--yellow) 30px 52px, var(--ink) 52px 60px, var(--cyan) 60px 82px, var(--ink) 82px 90px); }
+      .side.l { left: 0; border-right: 6px solid var(--ink); } .side.r { right: 0; border-left: 6px solid var(--ink); transform: scaleX(-1); }
+
+      /* Marquee */
+      .marquee { left: 46px; right: 46px; top: 0; height: 104px; background:
+          radial-gradient(ellipse 60% 140% at 50% 0%, #5a1d8a, #2a0d4d 60%, #170733);
+        border-bottom: 8px solid var(--ink); box-shadow: inset 0 -10px 0 rgba(0,0,0,.35); }
+      .logo { left: 0; right: 0; top: 2px; text-align: center; font: 400 104px/1 var(--big); letter-spacing: .06em; color: var(--yellow);
+        text-shadow: 5px 5px 0 var(--pink), 10px 10px 0 var(--ink), 0 0 40px rgba(255,225,74,.55); transform: rotate(-1.2deg); }
+      .logo i { font-style: normal; color: var(--cyan); }
+      .badge { padding: 8px 14px 6px; background: var(--ink); border: 4px solid var(--cyan); box-shadow: 5px 5px 0 var(--pink); font: 700 17px var(--small); letter-spacing: .06em; }
+
+      /* The tube */
+      .tube { left: 70px; top: 122px; width: 1300px; height: 636px; border-radius: 34px; background:
+          radial-gradient(ellipse at 50% 45%, #1e1145, var(--tube) 70%, #090316);
+        border: 8px solid var(--ink); box-shadow: 0 0 0 5px var(--cyan), 0 0 46px rgba(34,230,255,.55), inset 0 0 90px rgba(0,0,0,.8); overflow: hidden; }
+      .tube::before { content: ''; position: absolute; inset: 0; background:
+          repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 2px, transparent 2px 4px),
+          radial-gradient(circle at 20% 10%, rgba(255,255,255,.08), transparent 30%); pointer-events: none; z-index: 5; }
+      /* star dust in the playfield */
+      .dust { inset: 0; background-image: radial-gradient(#3a2a7a 1.5px, transparent 2px), radial-gradient(#2b1f5e 1.5px, transparent 2px); background-size: 62px 62px, 38px 38px; background-position: 10px 14px, 30px 4px; opacity: .8; }
+
+      .hud-label { font: 700 16px var(--small); letter-spacing: .1em; color: var(--white); opacity: .85; }
+      .hud-num { font: 400 86px/.8 var(--big); letter-spacing: .04em; text-shadow: 4px 4px 0 var(--ink); }
+      .panel { background: var(--ink); border: 5px solid var(--white); border-radius: 14px; box-shadow: 7px 7px 0 var(--pink); }
+
+      .bubble { padding: 12px 16px 10px; background: var(--white); color: var(--ink); border: 5px solid var(--ink); border-radius: 16px; font: 700 17px/1.3 var(--small); box-shadow: 6px 6px 0 var(--cyan); }
+      .bubble::after { content: ''; position: absolute; left: -22px; bottom: 16px; border: 12px solid transparent; border-right-color: var(--ink); }
+      .bubble::before { content: ''; position: absolute; left: -11px; bottom: 20px; border: 8px solid transparent; border-right-color: var(--white); z-index: 1; }
+
+      /* Control panel */
+      .cpanel { left: 46px; right: 46px; top: 770px; bottom: 0; background: linear-gradient(180deg, #3a1766, #220b40 60%, #14062a); border-top: 8px solid var(--ink); box-shadow: inset 0 8px 0 rgba(255,255,255,.12); }
+      .abtn { width: 104px; height: 104px; border-radius: 50%; border: 7px solid var(--ink); display: grid; place-items: center; font: 700 19px var(--small); color: var(--ink);
+        box-shadow: 0 9px 0 var(--ink), 0 9px 0 6px rgba(0,0,0,.35), inset 0 -10px 0 rgba(0,0,0,.22), inset 0 8px 0 rgba(255,255,255,.55); }
+      .abtn.y { background: var(--yellow); box-shadow: 0 9px 0 var(--ink), 0 0 44px rgba(255,225,74,.8), inset 0 -10px 0 rgba(0,0,0,.22), inset 0 8px 0 rgba(255,255,255,.6); transform: translateY(5px); }
+      .abtn.p { background: var(--pink); width: 84px; height: 84px; font-size: 15px; }
+      .slot { width: 76px; height: 76px; border: 6px solid var(--ink); border-radius: 12px; background: #1a0a33; box-shadow: inset 5px 5px 0 rgba(0,0,0,.5); }
+      .slot.on { background: var(--yellow); color: var(--ink); font: 400 62px/60px var(--big); text-align: center; box-shadow: inset -5px -5px 0 var(--orange), 5px 5px 0 var(--ink); transform: rotate(-4deg) translateY(-6px); }
+      .cap { font: 700 15px var(--small); letter-spacing: .1em; color: var(--cyan); }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div class="abs side l"></div>
+      <div class="abs side r"></div>
+
+      <div class="abs marquee"></div>
+      <div class="abs logo">HAMMER <i>TIME</i></div>
+      <svg id="ham-l" class="abs" width="84" height="84" style="left:330px;top:10px;transform:rotate(-18deg)"></svg>
+      <svg id="ham-r" class="abs" width="84" height="84" style="left:1030px;top:8px;transform:scaleX(-1) rotate(-18deg)"></svg>
+      <div class="abs badge" style="left:70px;top:30px;transform:rotate(-3deg)">CONTRACT 01<br /><span style="color:var(--yellow)">CV14 TALC '14</span></div>
+      <div class="abs badge" style="right:70px;top:30px;transform:rotate(3deg);border-color:var(--yellow);box-shadow:5px 5px 0 var(--cyan);text-align:right">PATTERN<br /><span style="color:var(--cyan)">1 ROW</span></div>
+
+      <div class="abs tube">
+        <div class="abs dust"></div>
+
+        <!-- HUD -->
+        <div class="abs hud-label" style="left:36px;top:26px">TICK</div>
+        <div class="abs hud-num" style="left:34px;top:48px;color:var(--white)">022<span style="font-size:44px;color:#9a8fd0">/128</span></div>
+        <div class="abs hud-label" style="left:330px;top:26px;color:var(--lime)">REFRESH IN 42</div>
+        <svg id="refresh" class="abs" width="560" height="44" style="left:330px;top:52px"></svg>
+        <div class="abs hud-label" style="left:930px;top:26px;color:var(--yellow)">HITS</div>
+        <div class="abs hud-num" style="left:926px;top:46px;color:var(--yellow);transform:rotate(-4deg)">x22</div>
+
+        <!-- Playfield -->
+        <svg id="field" class="abs" width="970" height="430" style="left:30px;top:132px;overflow:visible"></svg>
+
+        <!-- Lock charge tank -->
+        <div class="abs panel" style="left:1024px;top:132px;width:236px;height:486px;transform:rotate(1.2deg)"></div>
+        <div class="abs hud-label" style="left:1048px;top:150px;transform:rotate(1.2deg);color:var(--pink)">LOCK CHARGE</div>
+        <div class="abs" style="left:1040px;top:162px;width:210px;text-align:center;font:400 150px/1 var(--big);color:var(--cyan);text-shadow:6px 6px 0 var(--ink),0 0 34px rgba(34,230,255,.6);transform:rotate(1.2deg)">50<span style="font-size:80px">%</span></div>
+        <svg id="tank" class="abs" width="210" height="304" style="left:1040px;top:304px;transform:rotate(1.2deg)"></svg>
+
+        <!-- Handler -->
+      </div>
+      <!-- Handler: leans in over the bottom of the tube -->
+      <svg id="parity" class="abs" width="112" height="112" style="left:96px;top:652px;transform:rotate(-4deg);z-index:6"></svg>
+      <div class="abs" style="left:90px;top:758px;width:124px;text-align:center;font:700 13px var(--small);background:var(--pink);color:var(--ink);border:4px solid var(--ink);padding:2px 0 0;transform:rotate(-4deg);z-index:6">PARITY</div>
+      <div class="abs bubble" style="left:246px;top:684px;width:700px;transform:rotate(-1deg);z-index:6">IT IS LEAKING. KEEP HITTING ROW 5. <span style="color:#7a2bd0">I SAW NOTHING.</span></div>
+
+      <!-- Control panel -->
+      <div class="abs cpanel"></div>
+      <div class="abs cap" style="left:250px;top:790px">YOUR PATTERN</div>
+      <div class="abs slot on" style="left:250px;top:814px">05</div>
+      <div class="abs slot" style="left:338px;top:814px"></div>
+      <div class="abs slot" style="left:426px;top:814px"></div>
+      <div class="abs slot" style="left:514px;top:814px"></div>
+      <svg class="abs" width="90" height="76" style="left:600px;top:814px"><path d="M10 50 h44 v-26 h-30" fill="none" stroke="#22e6ff" stroke-width="8" stroke-linejoin="miter" /><path d="M30 8 v32 l-18 -16z" fill="#22e6ff" /></svg>
+      <div class="abs cap" style="left:608px;top:790px">LOOP</div>
+      <div class="abs abtn y" style="left:740px;top:784px">PAUSE</div>
+      <div class="abs abtn p" style="left:868px;top:796px">RESET</div>
+      <div class="abs cap" style="left:1000px;top:790px">SPEED</div>
+      <svg id="speed" class="abs" width="250" height="64" style="left:1000px;top:816px"></svg>
+      <div class="abs cap" style="left:1262px;top:790px;color:var(--lime)">SOUND ON</div>
+      <svg id="spk" class="abs" width="64" height="64" style="left:1280px;top:816px"></svg>
+    </div>
+
+    <script>
+      const NS = 'http://www.w3.org/2000/svg';
+      const el = (parent, tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+      const INK = '#05020c';
+      const PAL = { K: INK, W: '#fff8ec', C: '#22e6ff', c: '#0a6f8f', M: '#ff3fb4', Y: '#ffe14a', O: '#ff8a1f', G: '#8f86b8', g: '#4d4670', L: '#a6ff4d' };
+      /** Draw a sprite from rows of palette letters. Every sprite here is original. */
+      function sprite(svg, rows, px, ox = 0, oy = 0) {
+        rows.forEach((row, y) => [...row].forEach((ch, x) => { if (PAL[ch]) el(svg, 'rect', { x: ox + x * px, y: oy + y * px, width: px + .5, height: px + .5, fill: PAL[ch] }); }));
+      }
+      const HAMMER = [
+        '....KKKKKKK.', '...KGGGGGGGK', '...KGWWGGGgK', '...KGGGGGGgK', '...KggggggKK', '....KKKOKK..',
+        '.....KOOK...', '....KOOK....', '...KOOK.....', '..KOOK......', '.KOOK.......', '.KKK........'];
+      const LOCKSPR = ['...KKKKK...', '..KWWWWWK..', '.KWWKKKWWK.', '.KWK...KWK.', '.KWK...KWK.', 'KKKKKKKKKKK', 'KMMMMMMMMMK', 'KMMMKKKMMMK', 'KMMMKKKMMMK', 'KMMMMKMMMMK', 'KMMMMMMMMMK', 'KKKKKKKKKKK'];
+      // PARITY: a square head under a headset. One eye is a 1, the other a 0. The mouth never moves much.
+      const PARITY = [
+        '....KKKKKKKK....', '...KMMMMMMMMK...', '..KMKKKKKKKKMK..', '.KMKWWWWWWWWKMK.', 'KMMKWWWWWWWWKMMK', 'KMMKWKWWKKKWKMMK', 'KMMKWKWWKWKWKMMK', 'KMMKWKWWKKKWKMMK',
+        '.KKKWWWWWWWWKKK.', '...KWWKKKKWWKY..', '...KWWWWWWWWKYY.', '....KKKKKKKKKY..', '......KCCK......', '....KKCCCCKK....', '...KCCCCCCCCK...', '...KCCcCCcCCK...'];
+      sprite(document.getElementById('ham-l'), HAMMER, 7);
+      sprite(document.getElementById('ham-r'), HAMMER, 7);
+      sprite(document.getElementById('parity'), PARITY, 7);
+
+      // Refresh countdown: sixteen fat blocks, the lit ones are what is left.
+      const rf = document.getElementById('refresh');
+      for (let i = 0; i < 16; i++) el(rf, 'rect', { x: i * 35, y: 4, width: 28, height: 32, rx: 5, fill: i < 11 ? '#a6ff4d' : '#1d3312', stroke: INK, 'stroke-width': 5 });
+
+      // Playfield: every cell is a chunky block. Charge is how high the block is filled, in quarter steps.
+      const f = document.getElementById('field');
+      const GUT = 132, CW = (970 - GUT - 6) / 32, CH = 420 / 16, HAM = 5, LOCK = { r: 6, c: 13 };
+      // speed lines behind the hammered row
+      for (let i = 0; i < 9; i++) el(f, 'rect', { x: GUT + 20 + i * 100, y: HAM * CH - 8, width: 64, height: CH + 16, fill: '#ff8a1f', opacity: .4, transform: `skewX(-24)` });
+      function cell(x, y, w, h, quarters, hot) {
+        el(f, 'rect', { x, y, width: w, height: h, rx: 4, fill: hot ? '#ffe14a' : '#16466a', stroke: INK, 'stroke-width': 3.5 });
+        if (hot) {
+          el(f, 'rect', { x: x + 3, y: y + h - 9, width: w - 6, height: 6, fill: '#ff8a1f' });
+          el(f, 'rect', { x: x + 4, y: y + 4, width: 6, height: 5, fill: '#fffbe0' });
+          return;
+        }
+        const fh = ((h - 6) * quarters) / 4;
+        el(f, 'rect', { x: x + 3, y: y + h - 3 - fh, width: w - 6, height: fh, fill: '#22e6ff' });
+        if (quarters < 4) el(f, 'rect', { x: x + 3, y: y + h - 3 - fh, width: w - 6, height: 2, fill: '#d9fbff' });
+        else {
+          el(f, 'rect', { x: x + 4, y: y + 4, width: 5, height: 4, fill: '#d9fbff' });
+          el(f, 'rect', { x: x + 3, y: y + h - 7, width: w - 6, height: 4, fill: '#0a8fb3' });
+        }
+      }
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 32; c++) {
+          if (r === LOCK.r && c === LOCK.c) continue;
+          const squash = r === HAM ? 3 : 0;
+          cell(GUT + c * CW + 2, r * CH + 2 - squash, CW - 4, CH - 4 + squash * 2, r === HAM - 1 || r === HAM + 1 ? 2 : 4, r === HAM);
+        }
+        const ty = r * CH + CH / 2;
+        if (r === HAM) {
+          el(f, 'rect', { x: 66, y: r * CH - 3, width: 60, height: CH + 6, rx: 7, fill: '#ffe14a', stroke: INK, 'stroke-width': 4 });
+          el(f, 'text', { x: 96, y: ty + 11, 'text-anchor': 'middle', fill: INK, 'font-family': 'Jersey 10', 'font-size': 34 }).textContent = '05';
+        } else {
+          el(f, 'text', { x: 104, y: ty + 9, 'text-anchor': 'middle', fill: r === LOCK.r ? '#ff3fb4' : '#8f86b8', 'font-family': 'Jersey 10', 'font-size': 28 }).textContent = String(r).padStart(2, '0');
+        }
+      }
+      // the hammer coming down on row 05, with an impact burst
+      {
+        const cx = 34, cy = HAM * CH + CH / 2;
+        const pts = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, rad = i % 2 ? 17 : 34; pts.push(`${cx + Math.cos(a) * rad},${cy + Math.sin(a) * rad}`); }
+        el(f, 'polygon', { points: pts.join(' '), fill: '#fff8ec', stroke: INK, 'stroke-width': 5 });
+        el(f, 'text', { x: cx, y: cy + 5, 'text-anchor': 'middle', fill: '#ff3fb4', 'font-family': 'Silkscreen', 'font-weight': 700, 'font-size': 13 }).textContent = 'BAM';
+      }
+      // drips knocked out of the neighbors
+      let seed = 11; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+      for (let i = 0; i < 22; i++) {
+        const x = GUT + rnd() * (970 - GUT - 30), up = rnd() < .5;
+        el(f, 'rect', { x, y: up ? (HAM - 1) * CH + 2 + rnd() * 6 : (HAM + 1) * CH + 3 + rnd() * 6, width: 5, height: 5, fill: '#d9fbff' });
+      }
+      // the lock bit: twice the size of its neighbors, ringed, tagged, with its flip line drawn on
+      {
+        const x = GUT + LOCK.c * CW, y = LOCK.r * CH, cx = x + CW / 2, cy = y + CH / 2, S = 46;
+        el(f, 'circle', { cx, cy, r: 50, fill: '#ff3fb4', opacity: .22 });
+        el(f, 'circle', { cx, cy, r: 50, fill: 'none', stroke: '#ff3fb4', 'stroke-width': 5, 'stroke-dasharray': '14 10' });
+        el(f, 'rect', { x: cx - S / 2 - 5, y: cy - S / 2 - 5, width: S + 10, height: S + 10, rx: 10, fill: '#fff8ec', stroke: INK, 'stroke-width': 5 });
+        cell(cx - S / 2, cy - S / 2, S, S, 2, false);
+        el(f, 'rect', { x: cx - S / 2 - 12, y: cy + S / 2 - 15, width: S + 24, height: 6, fill: '#ff3fb4', stroke: INK, 'stroke-width': 2.5 });
+        const tx = cx + 62, ty = cy + 30;
+        el(f, 'path', { d: `M${cx + 30} ${cy + 26} l34 20`, stroke: INK, 'stroke-width': 12 });
+        el(f, 'path', { d: `M${cx + 30} ${cy + 26} l34 20`, stroke: '#ff3fb4', 'stroke-width': 6 });
+        const g = el(f, 'g', { transform: `rotate(4 ${tx} ${ty})` });
+        el(g, 'rect', { x: tx + 6, y: ty + 6, width: 286, height: 60, rx: 12, fill: INK });
+        el(g, 'rect', { x: tx, y: ty, width: 286, height: 60, rx: 12, fill: '#ff3fb4', stroke: INK, 'stroke-width': 6 });
+        sprite(g, LOCKSPR, 3.4, tx + 14, ty + 10);
+        el(g, 'text', { x: tx + 62, y: ty + 43, fill: INK, 'font-family': 'Jersey 10', 'font-size': 40, textLength: 208 }).textContent = 'LOCK BIT';
+      }
+
+      // Tank: ten fat pips. The bottom two are the flip zone.
+      const tank = document.getElementById('tank');
+      el(tank, 'rect', { x: 34, y: 0, width: 142, height: 10, fill: '#fff8ec' });
+      el(tank, 'rect', { x: 14, y: 8, width: 182, height: 290, rx: 14, fill: '#0c2b3d', stroke: '#fff8ec', 'stroke-width': 6 });
+      for (let i = 0; i < 10; i++) {
+        const y = 18 + i * 27.4, lit = i >= 5, zone = i >= 8;
+        el(tank, 'rect', { x: 26, y, width: 158, height: 21, rx: 4, fill: lit ? (zone ? '#ff3fb4' : '#22e6ff') : '#123f55', stroke: INK, 'stroke-width': 3 });
+        if (lit && !zone) el(tank, 'rect', { x: 32, y: y + 4, width: 30, height: 5, fill: '#d9fbff' });
+      }
+      el(tank, 'rect', { x: 40, y: 250, width: 130, height: 26, rx: 5, fill: INK });
+      el(tank, 'text', { x: 105, y: 269, 'text-anchor': 'middle', fill: '#ff3fb4', 'font-family': 'Silkscreen', 'font-weight': 700, 'font-size': 16 }).textContent = 'FLIP ZONE';
+      el(tank, 'path', { d: 'M2 154 l14 -9 v18z', fill: '#ffe14a', stroke: INK, 'stroke-width': 3 });
+
+      // Speed: chevrons
+      const sp = document.getElementById('speed');
+      for (let i = 0; i < 6; i++) el(sp, 'path', { d: `M${6 + i * 40} 6 l26 26 -26 26 h-2 z`, fill: i < 3 ? '#22e6ff' : '#2a1552', stroke: INK, 'stroke-width': 5 });
+      const spk = document.getElementById('spk');
+      el(spk, 'path', { d: 'M6 22 h14 l18 -16 v52 l-18 -16 h-14z', fill: '#a6ff4d', stroke: INK, 'stroke-width': 5 });
+      el(spk, 'path', { d: 'M46 18 q12 14 0 28', fill: 'none', stroke: '#a6ff4d', 'stroke-width': 6 });
+
+      const stage = document.getElementById('stage');
+      const fit = () => { const s = Math.min(innerWidth / 1440, innerHeight / 900); stage.style.transform = `translate(${(innerWidth - 1440 * s) / 2}px, ${(innerHeight - 900 * s) / 2}px) scale(${s})`; };
+      addEventListener('resize', fit); fit();
+    </script>
+  </body>
+</html>
