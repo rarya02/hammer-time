@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hammer Time type system</title>
+    <style>
+      @font-face { font-family: 'Barlow Condensed'; font-weight: 500; src: url('./fonts/barlow-condensed-latin-500-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url('./fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; src: url('./fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 600; src: url('./fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Caveat'; font-weight: 700; src: url('./fonts/caveat-latin-700-normal.woff2') format('woff2'); }
+      :root { --legend: 'Barlow Condensed', 'Arial Narrow', sans-serif; --mono: 'IBM Plex Mono', monospace; --hand: 'Caveat', cursive; }
+      body { margin: 0; padding: 28px 34px; background: #0c1513; color: #ece3cc; font: 400 15px/1.5 var(--mono); }
+      h1 { margin: 0 0 4px; font: 700 34px var(--legend); letter-spacing: .12em; text-transform: uppercase; }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 18px; }
+      section { padding: 18px 20px; }
+      .hw { border-radius: 10px; background: linear-gradient(180deg, #d6cfba, #c7bfa9 30%, #8e8774); color: #2a271f; }
+      .paper { background: linear-gradient(180deg, #ece3cc, #d9ceb1); color: #1c1a16; }
+      .role { margin: 0 0 10px; font: 700 13px var(--legend); letter-spacing: .2em; text-transform: uppercase; opacity: .7; }
+      .big { margin: 0; font-size: 44px; line-height: 1.05; }
+      .use { margin: 12px 0 0; font: 400 13px/1.5 var(--mono); }
+      .dymo { display: inline-block; padding: 3px 12px 2px; background: #151517; color: #f4f1e8; font: 700 17px var(--legend); letter-spacing: .2em; text-transform: uppercase; }
+      .stamp { display: inline-block; margin-top: 8px; padding: 4px 12px 2px; border: 5px solid #c2301c; color: #c2301c; font: 700 34px/1 var(--legend); letter-spacing: .1em; transform: rotate(-4deg); }
+      .hand { font: 700 30px/1.1 var(--hand); color: #2748a0; }
+      .seg { display: inline-block; padding: 6px 12px; border-radius: 6px; background: #120403; }
+    </style>
+  </head>
+  <body>
+    <h1>One type system, three voices</h1>
+    <p style="margin:0;opacity:.8">Everything on screen uses one of these. Numbers on instruments are drawn seven segment digits, not a typeface.</p>
+    <div class="grid">
+      <section class="hw">
+        <p class="role">Legend: Barlow Condensed 500, 700</p>
+        <p class="big" style="font: 700 44px/1.05 var(--legend); letter-spacing:.14em; text-transform:uppercase">Lock bit charge</p>
+        <p style="margin:10px 0 0"><span class="dymo">Contract 01</span></p>
+        <p class="use">Anything printed or engraved by a machine: panel legends, label tape, chip markings, keys, manual headings, stamps.</p>
+      </section>
+      <section class="paper">
+        <p class="role">Mono: IBM Plex Mono 400, 500, 600</p>
+        <p class="big" style="font: 600 24px/1.4 var(--mono)">&gt; It is leaking.<br />Keep hitting row 5.</p>
+        <p class="use">Data and running text: the paper tape, readouts, the manual's body, silkscreen on the board.</p>
+        <p class="stamp">Breached</p>
+      </section>
+      <section class="paper">
+        <p class="role">Hand: Caveat 700</p>
+        <p class="hand">(theoretical) it is not.<br />Vault open. You never touched it. <u>P.</u></p>
+        <p class="use">The handler's own hand, and nothing else: pencil notes on the manual and the signature.</p>
+      </section>
+    </div>
+  </body>
+</html>
