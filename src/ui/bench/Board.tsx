@@ -144,7 +144,7 @@ export function Board({ controller: c, chip, boot, rows = [], onRowPick, scripte
               shakeRef={boardRef}
               fxRef={fxRef}
             />
-            {target && <Probe controller={c} down={on(BOOT_DONE) && !live} />}
+            {target && <Probe controller={c} down={on(BOOT_DONE) && !live} tag={probe ? 'Probe' : 'Lock bit'} />}
           </div>
           <p className="etch foot" aria-hidden="true">
             <span>Vault grade / lid removed for audit</span>

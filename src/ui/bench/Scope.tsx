@@ -79,7 +79,7 @@ export function Scope({ controller, on = true }: Props) {
 
       // Where each regular refresh falls.
       ctx.fillStyle = 'rgba(125, 255, 176, 0.5)';
-      ctx.font = `600 ${Math.max(9, Math.round(h * 0.062))}px 'IBM Plex Mono', monospace`;
+      ctx.font = `600 ${Math.min(11, Math.max(9, Math.round(h * 0.062)))}px 'IBM Plex Mono', monospace`;
       ctx.textAlign = 'center';
       const firstAbs = tick0 + start;
       for (let t = Math.ceil(Math.max(1, firstAbs) / interval) * interval; t < firstAbs + span; t += interval) {
@@ -101,8 +101,8 @@ export function Scope({ controller, on = true }: Props) {
       ctx.setLineDash([]);
       ctx.fillStyle = `rgba(255, 138, 112, ${flash})`;
       ctx.textAlign = 'right';
-      ctx.font = `600 ${Math.max(10, Math.round(h * 0.07))}px 'IBM Plex Mono', monospace`;
-      ctx.fillText(near ? 'FLIP LINE CLOSE' : 'FLIP LINE', w - 8, Y(0) + Math.max(12, h * 0.085));
+      ctx.font = `600 ${Math.min(13, Math.max(10, Math.round(h * 0.07)))}px 'IBM Plex Mono', monospace`;
+      ctx.fillText(near ? 'FLIP LINE CLOSE' : 'FLIP LINE', w - 8, Y(0) + 15);
 
       // The trace: one step per tick.
       const wobble = reduced || controller.running || trace.length > 1 ? 0 : Math.sin(now * 0.004) * 0.006;

@@ -27,8 +27,8 @@ describe('die geometry', () => {
     expect(g.height).toBe(16 * g.cellH + g.pad * 2);
   });
 
-  it('shortens rows to fit a short window, but never below 20px', () => {
+  it('shortens rows to fit a short window, but never below 18px', () => {
     expect(dieGeometry(860, 16, 32, 22).cellH).toBe(22);
-    expect(dieGeometry(860, 16, 32, 12).cellH).toBe(20);
+    expect(dieGeometry(860, 16, 32, 12).cellH).toBe(18);
   });
 });

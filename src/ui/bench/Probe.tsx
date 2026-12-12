@@ -6,6 +6,8 @@ interface Props {
   controller: GameController;
   /** Needle on the lock bit. When false it swings up and parks clear of the die. */
   down: boolean;
+  /** The label on the positioner. */
+  tag?: string;
 }
 
 interface Pose {
@@ -22,7 +24,7 @@ interface Pose {
  * the die only while nothing is running. When a run starts it swings up and
  * parks along the top edge, so nothing covers a cell during play.
  */
-export function Probe({ controller, down }: Props) {
+export function Probe({ controller, down, tag = 'Lock bit' }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [pose, setPose] = useState<Pose | null>(null);
   const { rows, cols } = controller.sim.config;
@@ -58,7 +60,7 @@ export function Probe({ controller, down }: Props) {
         <>
           <span className="needle" style={{ width: pose.length, transform: `rotate(${down ? pose.angle : 180}deg)` }} />
           <span className="positioner" />
-          <span className="dymo red probe-tag">Lock bit</span>
+          <span className="dymo red probe-tag">{tag}</span>
         </>
       )}
     </div>

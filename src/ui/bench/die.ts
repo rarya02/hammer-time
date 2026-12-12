@@ -65,14 +65,14 @@ export interface DieGeometry {
 
 /**
  * @param maxCellH Caps the row height so the whole bench fits a short
- *   window. Wells never go below 20px (24px on a phone, where a row is also
+ *   window. Wells never go below 18px (24px on a phone, where a row is also
  *   a touch target), so a level stays readable.
  */
 export function dieGeometry(width: number, rows: number, cols: number, maxCellH = 30): DieGeometry {
   const pad = width < 420 ? 6 : 10;
   const cellW = (width - pad * 2) / cols;
   // Wells stay tall enough to read a level, and on a phone tall enough to tap, even when they are narrow.
-  const minH = width < 520 ? 24 : 20;
+  const minH = width < 520 ? 24 : 18;
   const cellH = Math.max(minH, Math.min(30, maxCellH, Math.round(cellW * 0.98)));
   const gap = Math.max(1.5, Math.min(4, cellW * 0.16));
   return { width, height: rows * cellH + pad * 2, pad, cellW, cellH, gap };

@@ -3737,3 +3737,156 @@ a.key {
     display: none;
   }
 }
+
+/* ----------------------------------------- one screen tall, on a desktop */
+
+@media (min-width: 981px) {
+  /* The board and deck decide how tall the bench is. The instruments fit into
+     that height: they never push the page past the bottom of the window. */
+  .bench-main {
+    align-items: stretch;
+  }
+  .bench-col.right {
+    contain: size;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .bench-col.right > .scope {
+    flex: 1 1 0;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+  }
+  .bench-col.right .scope-tube {
+    flex: 1 1 auto;
+    min-height: 70px;
+    aspect-ratio: auto;
+  }
+  .bench-col.right .rack {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  .bench-col.right .intercom {
+    min-height: 0;
+  }
+  /* In a sandbox or defender layout the bay is a column of its own and may scroll. */
+  .with-bay .bay {
+    max-height: calc(100dvh - 120px);
+  }
+}
+
+/* Presets get a line of their own on the board's strip. */
+.with-bay .board-strip {
+  flex-wrap: wrap;
+}
+.with-bay .presets {
+  order: 5;
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* The board column measures itself, so the deck can lose its words before it wraps. */
+.bench-col.left {
+  container-type: inline-size;
+}
+@container (max-width: 820px) {
+  .deck {
+    gap: 8px 10px;
+    padding: 8px 16px 10px;
+  }
+  .deck-hint,
+  .loop-mark .engrave {
+    display: none;
+  }
+  .deck-keys {
+    gap: 6px;
+  }
+  .runbtn {
+    min-width: 96px;
+    height: 52px;
+    padding: 0 12px;
+    font-size: 1.4rem;
+    letter-spacing: 0.12em;
+  }
+  .keybtn {
+    height: 44px;
+    padding: 0 8px;
+    font-size: 0.82rem;
+    letter-spacing: 0.08em;
+  }
+  .deck-side {
+    gap: 8px;
+  }
+  .deck-side .fader input {
+    width: 64px;
+  }
+  .toggle-track {
+    height: 32px;
+  }
+  .toggle-track i {
+    height: 20px;
+  }
+  .toggle[aria-checked='false'] .toggle-track i {
+    top: 11px;
+  }
+}
+
+/* A short desktop window: trim the trim, not the cells. */
+@media (min-width: 981px) and (max-height: 860px) {
+  .bench {
+    gap: 8px;
+    padding-top: 8px;
+  }
+  .board {
+    padding-bottom: 18px;
+  }
+  .socket {
+    padding: 20px 18px;
+  }
+  .etch.foot {
+    display: none;
+  }
+  .lockled .window {
+    width: 118px;
+    padding: 4px 6px 3px;
+  }
+  .slip {
+    padding-block: 4px;
+  }
+  .slip .manual-head {
+    display: none;
+  }
+  .deck {
+    padding-block: 8px;
+  }
+}
+
+@media (min-width: 981px) {
+  /* The bench fills the window: when the cells cannot grow, the instruments get the room. */
+  .bench-main {
+    align-content: stretch;
+    grid-template-rows: minmax(min-content, 1fr);
+  }
+  .bench-main:has(> .callout) {
+    grid-template-rows: auto minmax(min-content, 1fr);
+  }
+  .toast-dock {
+    top: auto;
+    right: auto;
+    left: max(16px, env(safe-area-inset-left));
+    bottom: 20px;
+  }
+}
+
+@media (min-width: 981px) {
+  /* Inside the instrument column the tape stays on its unit and shows its newest lines. */
+  .bench-col.right .intercom {
+    padding-bottom: 12px;
+  }
+  .bench-col.right .tape {
+    margin: -6px 10px 0;
+  }
+  .bench-col.right .tape p:nth-last-child(n + 3) {
+    display: none;
+  }
+}
