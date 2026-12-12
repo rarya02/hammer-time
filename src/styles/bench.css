@@ -1,0 +1,885 @@
+/* The remake's own pieces: title screen, chip package, handler CRT, tutorial. */
+
+/* ------------------------------------------------------------- top bar */
+
+.sound-toggle {
+  font: 500 0.85rem var(--mono);
+  color: var(--ink-2);
+  background: none;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.sound-toggle:hover {
+  color: var(--ink);
+  border-color: var(--ink-3);
+}
+.sound-toggle .state {
+  color: var(--green);
+}
+.sound-toggle[aria-checked='false'] .state {
+  color: var(--ink-3);
+}
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- title */
+
+.title {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+.title::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.6) 100%);
+}
+.title-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px 0;
+  text-align: center;
+  outline: none;
+}
+.vendor-tag {
+  margin: 0 0 18px;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.title-logo {
+  margin: 0;
+  font: 700 clamp(3.4rem, 11.5vw, 9.25rem) / 0.9 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-shadow: 0 0 60px rgba(255, 181, 71, 0.16);
+}
+.title-logo span {
+  color: var(--amber);
+}
+/* One row of bits under the logo. One of them did not survive. */
+.logo-bits {
+  display: flex;
+  gap: 5px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.logo-bits li {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  background: var(--teal);
+  color: rgba(4, 16, 18, 0.78);
+  font: 600 12px var(--mono);
+}
+.logo-bits li.flipped {
+  background: var(--flip);
+  color: var(--flip-ink);
+  font-size: 14px;
+  box-shadow: 0 0 18px rgba(255, 61, 129, 0.7);
+}
+.pitch {
+  margin: 22px 0 30px;
+  color: var(--ink-2);
+  font-size: clamp(0.95rem, 1.6vw, 1.2rem);
+}
+.title-menu {
+  display: grid;
+  gap: 10px;
+  width: min(320px, 100%);
+}
+.menu-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--bench-3), var(--bench-2));
+  color: var(--ink);
+  font: 600 0.95rem var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    transform 0.06s;
+}
+.menu-btn small {
+  font: 400 0.78rem var(--mono);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--ink-2);
+}
+.menu-btn:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+.menu-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.menu-btn.primary {
+  border-color: var(--amber);
+  background: linear-gradient(180deg, #ffc56b, var(--amber));
+  color: var(--amber-ink);
+  box-shadow:
+    0 0 0 1px rgba(255, 181, 71, 0.25),
+    0 8px 28px rgba(255, 181, 71, 0.22);
+}
+.menu-btn.primary small {
+  color: #4a2f04;
+}
+.menu-btn:disabled {
+  color: var(--ink-3);
+  border-style: dashed;
+  background: transparent;
+  cursor: not-allowed;
+}
+.menu-btn:disabled small {
+  color: var(--ink-3);
+}
+.menu-btn .state {
+  color: var(--green);
+}
+.menu-btn[aria-checked='false'] .state {
+  color: var(--ink-3);
+}
+.menu-links {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 14px;
+  font-size: 0.8rem;
+}
+.menu-links a {
+  color: var(--ink-2);
+  text-underline-offset: 3px;
+}
+
+/* The closed chip at the bottom edge of the title screen. No grid yet. */
+.title-chip {
+  position: relative;
+  width: min(760px, 92vw);
+  height: 120px;
+  margin: 40px auto -46px;
+}
+.title-chip .silk {
+  position: absolute;
+  left: 40px;
+  right: 30px;
+  top: 22px;
+}
+.title-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--rule);
+  background: var(--bench-0);
+  color: var(--ink-3);
+  font-size: 0.8rem;
+}
+.title-foot .parity {
+  color: var(--green);
+}
+
+/* ---------------------------------------------------------- how to play */
+
+.howto {
+  width: min(560px, calc(100vw - 24px));
+  padding: 22px 22px 18px;
+  border: 1px solid var(--ink-3);
+  border-radius: 8px;
+  background: var(--bench-2);
+  color: var(--ink);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+}
+.howto::backdrop {
+  background: rgba(3, 4, 8, 0.74);
+}
+.howto h2 {
+  margin: 0 0 14px;
+  font-size: 1.6rem;
+}
+.howto ol {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  counter-reset: howto;
+}
+.howto li {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 14px;
+  align-items: center;
+  counter-increment: howto;
+}
+.howto li p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.howto li strong {
+  color: var(--ink);
+}
+/* Three tiny pictograms built from the same cells the game uses. */
+.pict {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 5px;
+  border-radius: 3px;
+  background: #050609;
+}
+.pict i {
+  aspect-ratio: 1;
+  background: var(--teal);
+}
+.pict i.a {
+  background: var(--amber);
+}
+.pict i.d {
+  background: var(--teal-deep);
+}
+.pict i.f {
+  background: var(--flip);
+}
+.howto .keys {
+  margin: 0 0 16px;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+}
+.howto .row-actions {
+  justify-content: flex-end;
+}
+
+/* --------------------------------------------------------- chip package */
+
+.pkg {
+  position: relative;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse 90% 60% at 30% 0%, rgba(255, 255, 255, 0.055), transparent 60%),
+    linear-gradient(180deg, #1b1e26, var(--pkg) 40%, #101216);
+  box-shadow:
+    inset 0 1px 0 var(--pkg-hi),
+    inset 0 -2px 0 #07080b,
+    0 26px 50px rgba(0, 0, 0, 0.7),
+    0 3px 0 #050608;
+}
+/* Gull-wing pins along the top and bottom edges. */
+.pkg::before,
+.pkg::after {
+  content: '';
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  height: 11px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 5px,
+    #7d6c40 5px 6px,
+    var(--pin) 6px 13px,
+    #efe1b0 13px 14px,
+    #7d6c40 14px 15px,
+    transparent 15px 22px
+  );
+}
+.pkg::before {
+  top: -11px;
+  border-radius: 2px 2px 0 0;
+}
+.pkg::after {
+  bottom: -11px;
+  border-radius: 0 0 2px 2px;
+  filter: brightness(0.7);
+}
+.pkg-notch {
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  width: 13px;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: 0 13px 13px 0;
+  background: #07080b;
+  box-shadow: inset -1px 0 0 var(--pkg-hi);
+}
+.silk {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  color: var(--silk);
+  font: 500 0.75rem var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.silk .mark {
+  font: 700 1.05rem var(--display);
+  letter-spacing: 0.2em;
+}
+.silk .code {
+  font: 700 1.35rem var(--display);
+  letter-spacing: 0.12em;
+  color: #e3e6ec;
+}
+.silk .spacer {
+  flex: 1;
+}
+
+/* The chip on a level screen: the package with the die exposed. */
+.pkg.socket {
+  /* Room for the pins, which hang outside the package. */
+  margin: 11px 0;
+  padding: 12px 16px 18px 14px;
+}
+.pkg.socket .silk {
+  margin: 0 0 10px 50px;
+}
+.die {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px;
+  border-radius: 4px;
+  background: #050609;
+  box-shadow:
+    inset 0 2px 8px #000,
+    0 1px 0 var(--pkg-hi);
+}
+.die.has-meter {
+  grid-template-columns: 44px minmax(0, 1fr) 30px;
+}
+.canvas-wrap {
+  min-width: 0;
+}
+.canvas-wrap canvas {
+  display: block;
+  touch-action: manipulation;
+}
+.row-gutter {
+  display: grid;
+}
+.row-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 0.72rem var(--mono);
+  color: var(--ink-3);
+  white-space: nowrap;
+  min-height: 0;
+}
+.row-label.attacker {
+  color: var(--amber);
+  font-weight: 600;
+}
+.row-label.target {
+  gap: 3px;
+  color: var(--lock);
+  font-weight: 600;
+}
+.row-label .lock-glyph {
+  width: 9px;
+  height: 11px;
+  flex: none;
+}
+.role-glyph {
+  display: inline-block;
+  width: 1.1em;
+  font-weight: 700;
+}
+.row-btn {
+  font: inherit;
+  font-weight: 600;
+  width: 100%;
+  height: calc(100% - 2px);
+  padding: 0 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 181, 71, 0.12);
+  color: var(--amber);
+  border: 1px solid var(--amber);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.row-btn:hover {
+  background: rgba(255, 181, 71, 0.26);
+}
+.row-btn.in-pattern {
+  background: var(--amber);
+  color: var(--amber-ink);
+}
+
+/* Lock bit charge meter: a tall gauge on the die, a wide bar on a phone. */
+.lock-meter {
+  position: relative;
+  border: 1px solid #2b3a44;
+  border-radius: 3px;
+  background: #0a1114;
+  overflow: hidden;
+}
+.lock-meter-fill {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: calc((100% - 4px) * var(--f, 1));
+  border-radius: 2px;
+  background: repeating-linear-gradient(0deg, var(--teal) 0 5px, #1b8f86 5px 7px);
+  transition: height 0.12s linear;
+}
+/* The level at which the bit gives way, marked so the meter is never color alone. */
+.lock-meter::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  border-top: 2px solid var(--lock);
+}
+.lock-meter.low .lock-meter-fill {
+  background: repeating-linear-gradient(0deg, var(--amber) 0 5px, #b9790f 5px 7px);
+}
+.lock-meter.open .lock-meter-fill {
+  height: 0;
+}
+.lock-readout {
+  font-variant-numeric: tabular-nums;
+}
+.lock-readout.open {
+  color: var(--flip);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------ CRT panel */
+
+.crt {
+  position: relative;
+  padding: 14px 16px 14px;
+  border: 1px solid var(--crt-rule);
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 0%, var(--crt-1), var(--crt-0) 75%);
+  box-shadow:
+    inset 0 0 40px rgba(92, 255, 157, 0.06),
+    0 0 0 4px #0b0d12,
+    0 0 0 5px var(--rule-strong),
+    0 12px 40px rgba(0, 0, 0, 0.6);
+  color: var(--green);
+  font: 400 0.9rem/1.6 var(--mono);
+  text-shadow: 0 0 6px rgba(92, 255, 157, 0.35);
+  overflow: hidden;
+  /* 5px of bezel is drawn with box-shadow, outside the box. */
+  margin: 5px;
+}
+/* Scanlines. Light on purpose: this is a hint of a tube, not a filter. */
+.crt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
+}
+.crt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  color: var(--crt-dim);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+.crt-lines p {
+  margin: 0 0 5px;
+  min-height: 1.6em;
+}
+.crt-lines .prompt {
+  color: #b8ffd3;
+  font-weight: 600;
+}
+.crt-lines p.react {
+  color: #d9ffe8;
+}
+.crt .cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.05em;
+  /* Takes no room, so the text after it sits where it will end up. */
+  margin: 0 -0.6em 0 0;
+  background: var(--green);
+  vertical-align: -0.18em;
+  animation: cursor-blink 1s steps(1) infinite;
+}
+@keyframes cursor-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.crt-skip {
+  position: relative;
+  z-index: 1;
+  font: inherit;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--crt-dim);
+  background: none;
+  border: none;
+  padding: 2px 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.crt-skip:focus-visible {
+  outline-color: var(--green);
+}
+
+/* ---------------------------------------------------------- level layout */
+
+.level-head {
+  padding: 18px 0 14px;
+}
+.level-head .eyebrow {
+  margin-bottom: 4px;
+}
+.eyebrow b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.play-grid {
+  grid-template-areas:
+    'main handler'
+    'main side';
+  grid-template-rows: auto 1fr;
+}
+.play-main {
+  grid-area: main;
+}
+.play-side {
+  grid-area: side;
+}
+.play-grid > .crt {
+  grid-area: handler;
+}
+@media (max-width: 960px) {
+  .play-grid {
+    grid-template-areas:
+      'handler'
+      'main'
+      'side';
+    grid-template-rows: auto;
+  }
+}
+
+/* A small, dismissible pointer to the tutorial for players who arrive by link. */
+.new-here {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px dashed var(--amber-deep);
+  border-radius: var(--radius);
+  background: rgba(255, 181, 71, 0.06);
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+.new-here a {
+  color: var(--amber);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.new-here button {
+  margin-left: auto;
+  font: inherit;
+  color: var(--ink-3);
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+.new-here button:hover {
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------------- tutorial */
+
+/* Everything except the current subject sits under a scrim. It is drawn as a
+   shadow, so it never blocks the pointer or hides anything from a screen reader. */
+.tut-spot {
+  position: fixed;
+  z-index: var(--z-scrim);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 200vmax rgba(3, 4, 8, 0.74),
+    0 0 34px rgba(233, 238, 246, 0.28);
+  pointer-events: none;
+  transition:
+    top 0.28s ease,
+    left 0.28s ease,
+    width 0.28s ease,
+    height 0.28s ease;
+}
+/* The handler is the voice the player follows, so it stays lit. */
+.tutorial-on .play-grid > .crt {
+  z-index: var(--z-lit);
+}
+.coach {
+  position: relative;
+  z-index: var(--z-lit);
+  padding: 16px 18px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: var(--bench-2);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+}
+.coach::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 30px;
+  width: 14px;
+  height: 14px;
+  border-left: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  background: var(--bench-2);
+  transform: rotate(45deg);
+}
+.coach-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+}
+.pips {
+  display: flex;
+  gap: 4px;
+}
+.pips i {
+  width: 14px;
+  height: 4px;
+  background: var(--rule-strong);
+}
+.pips i.on {
+  background: var(--amber);
+}
+.coach h3 {
+  margin: 0 0 6px;
+  font: 700 1.6rem/1.1 var(--display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.coach p {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+}
+.coach .live {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.coach-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+}
+.coach-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.coach-wait {
+  color: var(--ink-3);
+  font-size: 0.8rem;
+}
+.keycap {
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: none;
+  font: 500 0.7rem var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+/* A key hint means nothing on a touch screen. */
+@media (hover: none), (pointer: coarse) {
+  .keycap,
+  .key-hint {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- phone */
+
+@media (max-width: 960px) {
+  /* The handler becomes a strip that shows one line at a time. */
+  .play-grid > .crt {
+    padding: 8px 12px 8px;
+    font-size: 0.85rem;
+  }
+  .play-grid > .crt .crt-lines p:not(.current) {
+    display: none;
+  }
+  .play-grid > .crt .crt-head {
+    margin-bottom: 2px;
+  }
+  .play-grid > .crt .crt-head .line-name {
+    display: none;
+  }
+
+  /* The coach mark becomes a bottom sheet with its button under the thumb. */
+  .coach {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-sheet);
+    border-width: 1px 0 0;
+    border-radius: 14px 14px 0 0;
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .coach::before {
+    display: none;
+  }
+  .coach h3 {
+    font-size: 1.4rem;
+  }
+  .coach-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    text-align: center;
+  }
+  .coach-actions .btn {
+    justify-content: center;
+    min-height: 50px;
+  }
+  /* Leave room to scroll the current subject clear of the sheet. */
+  .tutorial-on {
+    padding-bottom: 240px;
+  }
+}
+
+@media (max-width: 720px) {
+  .title-main {
+    padding-top: 28px;
+  }
+  .title-chip {
+    height: 90px;
+    margin-top: 28px;
+  }
+  .title-chip .silk {
+    left: 30px;
+    right: 16px;
+  }
+  .title-foot {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .silk {
+    gap: 8px;
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+  }
+  .silk .mark {
+    font-size: 0.85rem;
+  }
+  .silk .code {
+    font-size: 1.05rem;
+  }
+  .silk .wide-only {
+    display: none;
+  }
+  .pkg.socket {
+    padding: 10px 8px 14px;
+  }
+  .pkg.socket .silk {
+    margin-left: 34px;
+  }
+  .pkg::before,
+  .pkg::after {
+    left: 14px;
+    right: 14px;
+  }
+  .die,
+  .die.has-meter {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 4px;
+    padding: 5px;
+  }
+  .row-label {
+    font-size: 0.62rem;
+  }
+  .row-label .lock-glyph {
+    display: none;
+  }
+  /* A 30px gauge would starve the grid here, so the meter lies down above it. */
+  .die.has-meter .lock-meter {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    height: 18px;
+  }
+  .lock-meter-fill {
+    top: 2px;
+    right: auto;
+    height: auto;
+    width: calc((100% - 4px) * var(--f, 1));
+    background: repeating-linear-gradient(90deg, var(--teal) 0 5px, #1b8f86 5px 7px);
+    transition: width 0.12s linear;
+  }
+  .lock-meter::after {
+    top: 0;
+    bottom: 0;
+    left: 2px;
+    right: auto;
+    border-top: none;
+    border-left: 2px solid var(--lock);
+  }
+  .lock-meter.low .lock-meter-fill {
+    background: repeating-linear-gradient(90deg, var(--amber) 0 5px, #b9790f 5px 7px);
+  }
+  .lock-meter.open .lock-meter-fill {
+    height: auto;
+    width: 0;
+  }
+}

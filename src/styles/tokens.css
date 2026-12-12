@@ -1,0 +1,61 @@
+/*
+ * Design tokens: a test bench at night.
+ *
+ * Contrast ratios are measured against --bench-1 (#0c0f16) unless noted:
+ *   --ink 16.5   --ink-2 8.7   --ink-3 5.7
+ *   --amber 10.9   --teal 8.8   --flip 5.7
+ *   --green on the CRT (#07110c) 14.8
+ *   button text (#1a1002) on --amber 10.7
+ * Canvas colors in src/ui/palette.ts are kept in sync with these by hand.
+ */
+:root {
+  /* Bench surfaces, darkest first */
+  --bench-0: #06070b;
+  --bench-1: #0c0f16;
+  --bench-2: #141923;
+  --bench-3: #1d2431;
+  --rule: #1c2431;
+  --rule-strong: #2a3446;
+
+  /* Text */
+  --ink: #e9eef6;
+  --ink-2: #a3b0c2;
+  --ink-3: #7f8da3;
+
+  /* Meanings */
+  --amber: #ffb547; /* rows in the pattern, primary actions */
+  --amber-deep: #7a4a08;
+  --amber-ink: #1a1002; /* text on amber */
+  --teal: #2ec4b6; /* idle cells */
+  --teal-deep: #0f5c58;
+  --green: #5cff9d; /* refresh sweeps, handler phosphor */
+  --flip: #ff3d81; /* flips, and nothing else */
+  --flip-ink: #1a0510; /* marks drawn on a flipped cell */
+  --lock: #f6f1e1; /* lock bit brackets */
+
+  /* The chip package */
+  --pkg: #15171d;
+  --pkg-hi: #262a33;
+  --pin: #c9b27a;
+  --silk: #c3c8d2;
+
+  /* CRT panels */
+  --crt-0: #07110c;
+  --crt-1: #0f2419;
+  --crt-rule: #1f3a2c;
+  --crt-dim: #8fd9ae;
+
+  --display: 'Chakra Petch', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --radius: 5px;
+  --focus: var(--ink);
+
+  /* Stacking: the tutorial scrim sits over the page, its subjects over the scrim. */
+  --z-topbar: 5;
+  --z-scrim: 20;
+  --z-lit: 21;
+  --z-sheet: 22;
+
+  color-scheme: dark;
+}
