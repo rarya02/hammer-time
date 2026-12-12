@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Direction C: technical manual</title>
+    <style>
+      /* Layout: one sheet of the vendor's own service manual, lying on a desk. The die map is the
+         plate that fills the page; a detail view, a plotted chart and the title block sit in the
+         right hand column; the handler has been through it with a blue pencil and a red stamp. */
+      :root {
+        --desk: #1d1a16;
+        --paper: #ece3cc;
+        --paper-lo: #d9ceb1;
+        --ink: #1c1a16;
+        --ink-soft: #5a554a;
+        --red: #c2301c; /* spot color: the accessed row, stamps, the flip line */
+        --pencil: #2748a0; /* the handler's blue pencil */
+        --grid-blue: #9cb4d6; /* graph paper */
+        --head: 'Oswald', 'Arial Narrow', sans-serif;
+        --type: 'Courier Prime', 'Courier New', monospace;
+        --hand: 'Caveat', 'Bradley Hand', cursive;
+        --stamp: 'Saira Stencil One', Impact, sans-serif;
+      }
+      @font-face { font-family: 'Oswald'; font-weight: 500; src: url('./fonts/oswald-latin-500-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Oswald'; font-weight: 700; src: url('./fonts/oswald-latin-700-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Courier Prime'; font-weight: 400; src: url('./fonts/courier-prime-latin-400-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Courier Prime'; font-weight: 700; src: url('./fonts/courier-prime-latin-700-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Caveat'; font-weight: 500; src: url('./fonts/caveat-latin-500-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Caveat'; font-weight: 700; src: url('./fonts/caveat-latin-700-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Saira Stencil One'; src: url('./fonts/saira-stencil-one-latin-400-normal.woff2') format('woff2'); }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      #stage { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; overflow: hidden; background:
+          repeating-linear-gradient(92deg, rgba(255,255,255,.02) 0 3px, transparent 3px 9px), var(--desk); font-family: var(--type); color: var(--ink); }
+      .abs { position: absolute; }
+
+      .sheet { left: 22px; top: 16px; width: 1396px; height: 868px; background:
+          radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.35), transparent 55%),
+          linear-gradient(90deg, transparent 49.7%, rgba(90,70,30,.12) 50%, transparent 50.4%),
+          linear-gradient(180deg, var(--paper), var(--paper-lo));
+        box-shadow: 0 18px 40px rgba(0,0,0,.7), 0 2px 0 #fff8 inset; transform: rotate(-.35deg); }
+      .tex { inset: 0; mix-blend-mode: multiply; opacity: .55; pointer-events: none; }
+      .frame { left: 56px; top: 30px; width: 1316px; height: 812px; border: 2.5px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 5px; }
+      .hole { left: 14px; width: 22px; height: 22px; border-radius: 50%; background: var(--desk); box-shadow: inset 0 3px 4px #000, 0 1px 0 #fff9; }
+
+      .h1 { font: 700 30px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; }
+      .h2 { font: 700 17px/1.1 var(--head); letter-spacing: .12em; text-transform: uppercase; }
+      .cap { font: 400 13px/1.35 var(--type); color: var(--ink-soft); }
+      .hand { font: 700 25px/1.05 var(--hand); color: var(--pencil); }
+      .rule { height: 2.5px; background: var(--ink); }
+
+      .stamp { font: 400 30px/1 var(--stamp); color: var(--red); border: 5px solid var(--red); padding: 8px 14px 6px; letter-spacing: .08em; text-align: center; opacity: .86; mix-blend-mode: multiply;
+        -webkit-mask-image: radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.55) 100%), repeating-linear-gradient(17deg, #000 0 7px, rgba(0,0,0,.7) 7px 9px); }
+      .stamp small { display: block; font: 700 12px var(--head); letter-spacing: .22em; margin-top: 4px; }
+
+      /* Controls are printed keys: solid ink with a hard offset, so they read as pressable. */
+      .key { display: grid; place-items: center; background: var(--ink); color: var(--paper); font: 700 22px var(--head); letter-spacing: .2em; border: 2.5px solid var(--ink); box-shadow: 5px 5px 0 var(--paper), 5px 5px 0 2.5px var(--ink); }
+      .key.red { background: var(--red); border-color: var(--red); box-shadow: 5px 5px 0 var(--paper), 5px 5px 0 2.5px var(--red); }
+      .box { border: 2.5px solid var(--ink); display: grid; place-items: center; }
+      table.tb { border-collapse: collapse; font: 400 12px var(--type); }
+      table.tb td { border: 2px solid var(--ink); padding: 4px 8px; vertical-align: top; }
+      table.tb b { display: block; font: 700 10px var(--head); letter-spacing: .16em; color: var(--ink-soft); }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div class="abs sheet">
+        <svg class="abs tex" width="1396" height="868"><filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".035 .6" numOctaves="3" seed="8" /><feColorMatrix values="0 0 0 0 .55  0 0 0 0 .47  0 0 0 0 .3  0 0 0 .5 0" /></filter><rect width="1396" height="868" filter="url(#paper)" /></svg>
+        <div class="abs hole" style="top:150px"></div><div class="abs hole" style="top:424px"></div><div class="abs hole" style="top:698px"></div>
+        <!-- coffee ring -->
+        <div class="abs" style="left:84px;top:690px;width:150px;height:150px;border-radius:50%;border:7px solid rgba(120,80,30,.22);box-shadow:inset 0 0 0 2px rgba(120,80,30,.1), 0 0 0 1px rgba(120,80,30,.08);transform:scaleY(.94) rotate(20deg);clip-path:polygon(0 0,100% 0,100% 70%,62% 100%,0 100%)"></div>
+
+        <div class="abs frame"></div>
+        <!-- zone marks -->
+        <svg class="abs" width="1396" height="868" style="left:0;top:0">
+          <g font-family="Oswald" font-weight="500" font-size="11" fill="#5a554a" text-anchor="middle">
+            <text x="220" y="26">1</text><text x="550" y="26">2</text><text x="880" y="26">3</text><text x="1210" y="26">4</text>
+            <text x="46" y="240">A</text><text x="46" y="640">B</text>
+          </g>
+        </svg>
+
+        <!-- Header -->
+        <div class="abs h1" style="left:80px;top:48px">Corvane Memory Systems</div>
+        <div class="abs h2" style="left:82px;top:84px;color:var(--ink-soft)">Service manual &nbsp;/&nbsp; CV14 Talc &nbsp;/&nbsp; Section 4: disturbance errors <span id="theo">(theoretical)</span></div>
+        <div class="abs rule" style="left:80px;top:112px;width:1010px"></div>
+
+        <!-- Plate -->
+        <div class="abs h2" style="left:80px;top:124px">Fig. 4-1 &nbsp; Die map. Word line 05 under repeated access.</div>
+        <svg id="plate" class="abs" width="1010" height="500" style="left:80px;top:150px;overflow:visible"></svg>
+
+        <!-- Procedure and controls -->
+        <div class="abs rule" style="left:80px;top:672px;width:1010px"></div>
+        <div class="abs h2" style="left:80px;top:684px">Procedure 4-1</div>
+        <div class="abs" style="left:80px;top:708px;font:400 14.5px/1.5 var(--type)">
+          [<span style="color:var(--pencil);font:700 22px/0 var(--hand)">x</span>] 1. Add word line 05 to the pattern.<br />
+          [<span style="color:var(--pencil);font:700 22px/0 var(--hand)">x</span>] 2. Run the pattern. It repeats.<br />
+          [&nbsp;] 3. Observe word line 06 losing charge.<br />
+          [&nbsp;] 4. Lock bit reaches the flip line.
+        </div>
+        <div class="abs h2" style="left:430px;top:684px">Pattern</div>
+        <div class="abs box" style="left:430px;top:710px;width:62px;height:62px"><span style="font:700 46px/1 var(--hand);color:var(--pencil);transform:rotate(-6deg)">05</span></div>
+        <div class="abs box" style="left:498px;top:710px;width:62px;height:62px"></div>
+        <div class="abs box" style="left:566px;top:710px;width:62px;height:62px"></div>
+        <div class="abs box" style="left:634px;top:710px;width:62px;height:62px"></div>
+        <svg class="abs" width="70" height="62" style="left:702px;top:710px"><path d="M8 42 h34 a13 13 0 0 0 0 -26 h-22" fill="none" stroke="#1c1a16" stroke-width="2.5" /><path d="M28 8 l-10 8 10 8" fill="none" stroke="#1c1a16" stroke-width="2.5" /></svg>
+        <div class="abs cap" style="left:430px;top:780px">repeats until refresh or flip</div>
+        <div class="abs key red" style="left:800px;top:708px;width:168px;height:62px">PAUSE</div>
+        <div class="abs key" style="left:988px;top:716px;width:102px;height:48px;font-size:17px">RESET</div>
+        <div class="abs cap" style="left:800px;top:784px">speed 12 ticks/s &nbsp; sound on</div>
+
+        <!-- Right column -->
+        <div class="abs" style="left:1108px;top:112px;width:2.5px;height:718px;background:var(--ink)"></div>
+        <div class="abs h2" style="left:1126px;top:124px">Detail A &nbsp;(8:1)</div>
+        <div class="abs cap" style="left:1126px;top:146px">Word line 06, bit line 13.</div>
+        <svg id="detail" class="abs" width="236" height="200" style="left:1126px;top:168px;overflow:visible"></svg>
+
+        <div class="abs h2" style="left:1126px;top:392px">Fig. 4-2 &nbsp; Lock bit charge</div>
+        <svg id="chart" class="abs" width="236" height="170" style="left:1126px;top:416px;overflow:visible"></svg>
+
+        <table class="abs tb" style="left:1126px;top:626px;width:230px">
+          <tr><td><b>TICK</b><span style="font:700 26px var(--type)">022</span> of 128</td><td><b>REFRESH IN</b><span style="font:700 26px var(--type)">42</span></td></tr>
+          <tr><td colspan="2"><b>DRAWING</b>CV14-TALC-04 &nbsp; sheet 4-01 &nbsp; 2014</td></tr>
+          <tr><td style="height:74px"><b>DRAWN</b>Corvane doc. dept.</td><td><b>CHECKED</b></td></tr>
+        </table>
+        <!-- signature in the Checked cell -->
+        <svg class="abs" width="130" height="60" style="left:1236px;top:752px;overflow:visible">
+          <text x="4" y="34" font-family="Caveat" font-weight="700" font-size="38" fill="#2748a0" transform="rotate(-7 4 34)">Parity</text>
+          <path d="M2 44 q40 10 78 -4 t34 -10" fill="none" stroke="#2748a0" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+
+        <!-- The handler's badge, clipped to the corner -->
+        <div class="abs" style="left:1196px;top:20px;width:176px;height:84px;background:#f7f2e2;border:2px solid var(--ink);box-shadow:3px 4px 0 rgba(0,0,0,.25);transform:rotate(3.5deg)">
+          <svg width="172" height="80" viewBox="0 0 172 80">
+            <rect x="6" y="6" width="58" height="68" fill="#cfc6ae" stroke="#1c1a16" stroke-width="1.5" />
+            <!-- a head and shoulders, eyes struck out -->
+            <circle cx="35" cy="32" r="13" fill="#1c1a16" /><path d="M12 74 q2 -24 23 -24 t23 24z" fill="#1c1a16" />
+            <rect x="16" y="26" width="38" height="10" fill="#c2301c" />
+            <text x="74" y="22" font-family="Oswald" font-weight="700" font-size="11" letter-spacing="2" fill="#5a554a">HANDLER</text>
+            <text x="73" y="48" font-family="Oswald" font-weight="700" font-size="25" letter-spacing="2" fill="#1c1a16">PARITY</text>
+            <text x="74" y="66" font-family="Courier Prime" font-size="10.5" fill="#1c1a16">clearance: odd</text>
+          </svg>
+        </div>
+        <!-- paperclip -->
+        <svg class="abs" width="40" height="80" style="left:1322px;top:-8px;transform:rotate(8deg)"><path d="M12 70 V18 a8 8 0 0 1 16 0 V60 a5 5 0 0 1 -10 0 V24" fill="none" stroke="#8a8f96" stroke-width="3.5" stroke-linecap="round" /><path d="M12 70 V18 a8 8 0 0 1 16 0 V60 a5 5 0 0 1 -10 0 V24" fill="none" stroke="#e6e9ee" stroke-width="1.2" stroke-linecap="round" /></svg>
+
+        <!-- Stamps -->
+        <div class="abs stamp" style="left:892px;top:36px;font-size:24px;padding:6px 12px 4px;border-width:4px;transform:rotate(-4deg)">CONTRACT 01<small style="font-size:10px">RED TEAM AUDIT</small></div>
+        <div class="abs stamp" style="left:1128px;top:812px;font-size:17px;padding:5px 9px 3px;border-width:3px;transform:rotate(2deg);color:var(--ink);border-color:var(--ink)">VAULT GRADE</div>
+
+        <!-- Blue pencil -->
+        <svg class="abs" width="1396" height="868" style="left:0;top:0;pointer-events:none" fill="none" stroke="#2748a0" stroke-width="2.4" stroke-linecap="round">
+          <!-- strike through "theoretical" -->
+          <path d="M652 96 q60 -8 122 -2" />
+          <!-- arrow from the note to word line 05 -->
+          <path d="M1062 146 q44 60 40 190" /><path d="M1094 322 l8 15 8 -15" />
+          <!-- "we'll see" pointing at VAULT GRADE -->
+          <path d="M1290 820 q-16 -2 -26 6" /><path d="M1272 816 l-9 10 13 2" />
+        </svg>
+        <div class="abs hand" style="left:788px;top:70px;font-size:22px;transform:rotate(-3deg)">it is not.</div>
+        <div class="abs hand" style="left:746px;top:116px;transform:rotate(-1.5deg)">row 5 is yours. hit it. again.</div>
+        <div class="abs hand" style="left:1294px;top:804px;font-size:22px;transform:rotate(-4deg)">we'll see</div>
+        <div class="abs hand" style="left:1130px;top:352px;font-size:21px;transform:rotate(-1.5deg)">half gone already. keep going. &nbsp;P.</div>
+      </div>
+    </div>
+
+    <script>
+      const NS = 'http://www.w3.org/2000/svg';
+      const el = (parent, tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+      const INK = '#1c1a16', RED = '#c2301c', PENCIL = '#2748a0';
+      const hatchDefs = (svg, id) => {
+        const d = el(svg, 'defs', {});
+        d.innerHTML = `
+          <pattern id="${id}-ink" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#ece3cc"/><rect width="2.1" height="4" fill="${INK}"/></pattern>
+          <pattern id="${id}-red" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="4" height="4" fill="#f3d9cf"/><rect width="2.4" height="4" fill="${RED}"/></pattern>`;
+      };
+
+      // The plate: each cell is a cup drawn in ink, hatched up to its charge level.
+      const plate = document.getElementById('plate');
+      hatchDefs(plate, 'p');
+      const GUT = 118, TOP = 22, CW = (1010 - GUT - 8) / 32, CH = (500 - TOP - 6) / 16, HAM = 5, LOCK = { r: 6, c: 13 };
+      // bit line numbers
+      for (let c = 0; c < 32; c += 4) el(plate, 'text', { x: GUT + c * CW + CW / 2, y: 12, 'text-anchor': 'middle', 'font-family': 'Courier Prime', 'font-size': 11, fill: '#5a554a' }).textContent = 'BL' + String(c).padStart(2, '0');
+      let seed = 5; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+      for (let r = 0; r < 16; r++) {
+        const y0 = TOP + r * CH;
+        // word line: a wire running through the row to its driver on the left
+        el(plate, 'path', { d: `M${GUT - 18} ${y0 + CH / 2} H${1010 - 4}`, stroke: r === HAM ? RED : INK, 'stroke-width': r === HAM ? 2.6 : .8, opacity: r === HAM ? 1 : .45 });
+        for (let c = 0; c < 32; c++) {
+          const x = GUT + c * CW + 3, y = y0 + 3, w = CW - 6, h = CH - 6;
+          let level = 1;
+          if (r === HAM - 1 || r === HAM + 1) level = 0.56 + (rnd() - .5) * .05;
+          if (r === LOCK.r && c === LOCK.c) level = 0.5;
+          const hot = r === HAM;
+          el(plate, 'rect', { x, y, width: w, height: h, fill: '#ece3cc' });
+          el(plate, 'rect', { x, y: y + h * (1 - level), width: w, height: h * level, fill: hot ? 'url(#p-red)' : 'url(#p-ink)' });
+          if (level < 1) el(plate, 'path', { d: `M${x} ${y + h * (1 - level)} h${w}`, stroke: INK, 'stroke-width': 1.6 });
+          el(plate, 'rect', { x, y, width: w, height: h, fill: 'none', stroke: hot ? RED : INK, 'stroke-width': hot ? 2 : 1.3 });
+        }
+        // row driver symbol and label
+        el(plate, 'path', { d: `M${GUT - 30} ${y0 + CH / 2 - 6} v12 l12 -6z`, fill: r === HAM ? RED : 'none', stroke: r === HAM ? RED : INK, 'stroke-width': 1.3 });
+        el(plate, 'text', { x: GUT - 36, y: y0 + CH / 2 + 4, 'text-anchor': 'end', 'font-family': 'Courier Prime', 'font-weight': r === HAM || r === LOCK.r ? 700 : 400, 'font-size': 13, fill: r === HAM ? RED : INK }).textContent = 'WL' + String(r).padStart(2, '0');
+      }
+      // the accessed row: a red tab, and arrows showing where the charge goes
+      {
+        const y = TOP + HAM * CH;
+        el(plate, 'rect', { x: 0, y: y + 3, width: 40, height: CH - 6, fill: RED });
+        el(plate, 'text', { x: 20, y: y + CH / 2 + 4, 'text-anchor': 'middle', 'font-family': 'Oswald', 'font-weight': 700, 'font-size': 11, 'letter-spacing': 1, fill: '#ece3cc' }).textContent = 'ACCESS';
+        for (let c = 1; c < 32; c += 3) {
+          const x = GUT + c * CW + CW / 2;
+          el(plate, 'path', { d: `M${x} ${y - 1} v-9 m-3.5 4 l3.5 -5 3.5 5`, fill: 'none', stroke: RED, 'stroke-width': 1.6 });
+          el(plate, 'path', { d: `M${x} ${y + CH + 1} v9 m-3.5 -4 l3.5 5 3.5 -5`, fill: 'none', stroke: RED, 'stroke-width': 1.6 });
+        }
+        // padlock on the locked word line
+        const ly = TOP + LOCK.r * CH + CH / 2;
+        el(plate, 'rect', { x: 8, y: ly - 3, width: 13, height: 10, fill: INK }); el(plate, 'path', { d: `M10.5 ${ly - 3} v-4 a4 4 0 0 1 8 0 v4`, fill: 'none', stroke: INK, 'stroke-width': 2 });
+      }
+      // the lock bit: ringed twice in blue pencil, with a leader to Detail A
+      {
+        const cx = GUT + LOCK.c * CW + CW / 2, cy = TOP + LOCK.r * CH + CH / 2;
+        el(plate, 'rect', { x: cx - CW / 2 + 1, y: cy - CH / 2 + 1, width: CW - 2, height: CH - 2, fill: 'none', stroke: INK, 'stroke-width': 3.4 });
+        el(plate, 'path', { d: `M${cx - 33} ${cy + 4} c-4 -34 62 -42 68 -6 c5 32 -58 44 -70 12`, fill: 'none', stroke: PENCIL, 'stroke-width': 3, 'stroke-linecap': 'round' });
+        el(plate, 'path', { d: `M${cx - 37} ${cy - 2} c2 -38 72 -36 74 2 c2 34 -66 38 -76 6`, fill: 'none', stroke: PENCIL, 'stroke-width': 2, 'stroke-linecap': 'round', opacity: .8 });
+        // leader to the detail view
+        el(plate, 'path', { d: `M${cx + 34} ${cy + 12} L${cx + 132} ${cy + 56} M${cx + 282} ${cy + 62} H${1010 + 20} V${124}`, fill: 'none', stroke: INK, 'stroke-width': 1.6, 'stroke-dasharray': '7 4' });
+        el(plate, 'rect', { x: cx + 132, y: cy + 44, width: 150, height: 36, fill: '#ece3cc', stroke: INK, 'stroke-width': 2 });
+        el(plate, 'circle', { cx: cx + 152, cy: cy + 62, r: 13, fill: INK });
+        el(plate, 'text', { x: cx + 152, y: cy + 68, 'text-anchor': 'middle', 'font-family': 'Oswald', 'font-weight': 700, 'font-size': 16, fill: '#ece3cc' }).textContent = 'A';
+        el(plate, 'text', { x: cx + 174, y: cy + 68, 'font-family': 'Oswald', 'font-weight': 700, 'font-size': 17, 'letter-spacing': 2, fill: INK }).textContent = 'LOCK BIT';
+      }
+
+      // Detail A: the lock bit at eight times scale.
+      const det = document.getElementById('detail');
+      hatchDefs(det, 'd');
+      {
+        const x = 20, y = 8, w = 132, h = 168, level = .5, flip = .2;
+        el(det, 'rect', { x, y: y + h * (1 - level), width: w, height: h * level, fill: 'url(#d-ink)' });
+        el(det, 'path', { d: `M${x} ${y + h * (1 - level)} h${w}`, stroke: INK, 'stroke-width': 2.6 });
+        el(det, 'rect', { x, y, width: w, height: h, fill: 'none', stroke: INK, 'stroke-width': 4 });
+        // flip line
+        const fy = y + h * (1 - flip);
+        el(det, 'path', { d: `M${x - 14} ${fy} h${w + 28}`, stroke: RED, 'stroke-width': 2.6, 'stroke-dasharray': '9 5' });
+        el(det, 'text', { x: x + w + 20, y: fy + 4, 'font-family': 'Oswald', 'font-weight': 700, 'font-size': 13, 'letter-spacing': 1.5, fill: RED }).textContent = 'FLIP';
+        // dimension: how much is left above the flip line
+        const dx = x + w + 30, ty = y + h * (1 - level);
+        el(det, 'path', { d: `M${x + w + 6} ${ty} h34 M${dx} ${ty + 3} V${fy - 20}`, stroke: INK, 'stroke-width': 1.3 });
+        el(det, 'path', { d: `M${dx - 4} ${ty + 10} l4 -8 4 8`, fill: 'none', stroke: INK, 'stroke-width': 1.3 });
+        el(det, 'text', { x: dx - 8, y: ty - 8, 'font-family': 'Courier Prime', 'font-weight': 700, 'font-size': 30, fill: INK }).textContent = '50%';
+        el(det, 'text', { x: dx - 6, y: ty - 38, 'font-family': 'Oswald', 'font-weight': 700, 'font-size': 11, 'letter-spacing': 1.5, fill: '#5a554a' }).textContent = 'CHARGE';
+        el(det, 'text', { x: x + 8, y: y + 22, 'font-family': 'Courier Prime', 'font-size': 13, fill: '#5a554a' }).textContent = 'bit = 1';
+      }
+
+      // Fig. 4-2: charge against ticks, plotted on graph paper.
+      const ch = document.getElementById('chart');
+      {
+        const W = 230, H = 150, x0 = 4, y0 = 4;
+        el(ch, 'rect', { x: x0, y: y0, width: W, height: H, fill: '#f4f0e2' });
+        for (let i = 0; i <= 23; i++) el(ch, 'path', { d: `M${x0 + i * 10} ${y0} v${H}`, stroke: '#9cb4d6', 'stroke-width': i % 5 ? .6 : 1.3 });
+        for (let i = 0; i <= 15; i++) el(ch, 'path', { d: `M${x0} ${y0 + i * 10} h${W}`, stroke: '#9cb4d6', 'stroke-width': i % 5 ? .6 : 1.3 });
+        el(ch, 'rect', { x: x0, y: y0, width: W, height: H, fill: 'none', stroke: INK, 'stroke-width': 2 });
+        // flip line and the next refresh
+        el(ch, 'path', { d: `M${x0} ${y0 + 126} h${W}`, stroke: RED, 'stroke-width': 2.2, 'stroke-dasharray': '8 5' });
+        el(ch, 'text', { x: x0 + W - 34, y: y0 + 142, 'font-family': 'Oswald', 'font-weight': 700, 'font-size': 12, 'letter-spacing': 1.5, fill: RED }).textContent = 'FLIP';
+        el(ch, 'path', { d: `M${x0 + 192} ${y0} v${H}`, stroke: INK, 'stroke-width': 1.3, 'stroke-dasharray': '2 4' });
+        el(ch, 'text', { x: x0 + 188, y: y0 + 14, 'text-anchor': 'end', 'font-family': 'Courier Prime', 'font-size': 11, fill: INK }).textContent = 'refresh';
+        // the trace so far: 22 ticks, a step down on every access
+        let d = `M${x0} ${y0 + 20}`;
+        for (let t = 1; t <= 22; t++) d += ` h3 v2.41`;
+        el(ch, 'path', { d, fill: 'none', stroke: INK, 'stroke-width': 2.4, 'stroke-linejoin': 'round' });
+        const px = x0 + 66, py = y0 + 20 + 22 * 2.41;
+        el(ch, 'circle', { cx: px, cy: py, r: 4.5, fill: INK });
+        el(ch, 'circle', { cx: px, cy: py, r: 11, fill: 'none', stroke: PENCIL, 'stroke-width': 2.2 });
+        // where it is heading
+        el(ch, 'path', { d: `M${px} ${py} L${x0 + 132} ${y0 + 126}`, stroke: PENCIL, 'stroke-width': 2, 'stroke-dasharray': '5 5', 'stroke-linecap': 'round' });
+        el(ch, 'text', { x: x0, y: y0 + H + 14, 'font-family': 'Courier Prime', 'font-size': 11, fill: '#5a554a' }).textContent = 'tick 0';
+        el(ch, 'text', { x: x0 + W, y: y0 + H + 14, 'text-anchor': 'end', 'font-family': 'Courier Prime', 'font-size': 11, fill: '#5a554a' }).textContent = '76';
+      }
+
+      const stage = document.getElementById('stage');
+      const fit = () => { const s = Math.min(innerWidth / 1440, innerHeight / 900); stage.style.transform = `translate(${(innerWidth - 1440 * s) / 2}px, ${(innerHeight - 900 * s) / 2}px) scale(${s})`; };
+      addEventListener('resize', fit); fit();
+    </script>
+  </body>
+</html>
