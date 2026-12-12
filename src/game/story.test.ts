@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
 import { MECHANICS } from './mechanics';
-import { BRIEFS, CHIPS, NUDGES, SANDBOX_BRIEF, TUTORIAL_ROW, TUTORIAL_STEPS, VENDOR } from './story';
+import { BRIEFS, CHIPS, NUDGES, SANDBOX_BRIEF, SHOW_ME_LINE, TITLE_LINES, TUTORIAL_ROW, TUTORIAL_STEPS, VENDOR, mapLine } from './story';
 
 const LEVELS = [...ATTACK_LEVELS, ...DEFEND_LEVELS];
 
@@ -50,6 +50,24 @@ describe('story', () => {
     for (const l of LEVELS) expect(NUDGES[l.id], l.id).toBeDefined();
     const spoken = Object.values(BRIEFS).flatMap((b) => [...b.pre, ...b.win, ...b.fail]);
     expect(new Set(spoken).size).toBe(spoken.length);
+  });
+
+  it('never lets PARITY use a contraction', () => {
+    const spoken = [
+      ...Object.values(BRIEFS).flatMap((b) => [...b.pre, ...b.win, ...b.fail]),
+      ...Object.values(NUDGES),
+      ...SANDBOX_BRIEF,
+      TITLE_LINES.fresh,
+      TITLE_LINES.back,
+      SHOW_ME_LINE,
+      mapLine(null),
+      mapLine({ kind: 'attack', name: 'QUARTZ' }),
+      mapLine({ kind: 'defend', name: 'ADAMANT A' }),
+    ];
+    // A possessive ("the attacker's loop") is fine. "You're", "don't", "it's", "I'll" are not.
+    const contraction = /\b(\w+n't|(I|you|we|they|he|she|it|that|there|what|who|let)'(s|re|ll|ve|d|m))\b/i;
+    for (const line of spoken) expect(line, line).not.toMatch(contraction);
+    expect(TITLE_LINES.fresh).toBe('You are late. The chip is already on the bench.');
   });
 
   it('uses no em or en dashes', () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { explainHeld } from '../../game/explain';
 import { attackPar, attackStars, luckDecidesTicks } from '../../game/stars';
-import { TUTORIAL_ROW, briefFor, chipFor } from '../../game/story';
+import { SHOW_ME_LINE, TUTORIAL_ROW, briefFor, chipFor } from '../../game/story';
 import type { AttackLevel } from '../../levels';
 import { Simulation } from '../../sim';
 import { Announcer } from '../Announcer';
@@ -152,7 +152,7 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
   const mood: Mood = flipped ? 'win' : c.outcome === 'exhausted' ? 'fail' : c.running && frac < 0.35 ? 'tense' : 'idle';
   const outcomeLines = guided ? [] : result.kind === 'conceded' || flipped ? brief.win : c.outcome === 'exhausted' ? brief.fail : [];
   const reaction = useMemo(
-    () => [...hints.lines, ...(shown ? ['Loaded one that works. Press Run and watch what it does.'] : []), ...outcomeLines],
+    () => [...hints.lines, ...(shown ? [SHOW_ME_LINE] : []), ...outcomeLines],
     [hints.lines.join('|'), shown, outcomeLines.join('|')],
   );
 

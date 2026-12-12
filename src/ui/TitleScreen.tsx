@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CHIPS, HANDLER, VENDOR } from '../game/story';
+import { CHIPS, HANDLER, TITLE_LINES, VENDOR } from '../game/story';
 import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
 import { Simulation } from '../sim';
 import { DieCanvas } from './bench/DieCanvas';
@@ -160,7 +160,7 @@ export function TitleScreen({ progress, muted, tutorialPending, onToggleSound, o
             <Face mood="idle" talking={false} on />
           </span>
           <p className="tape">
-            &gt; {HANDLER}: {hasSave ? 'Back again. The bench is how you left it.' : "You're late. The chip is already on the bench."}
+            &gt; {HANDLER}: {hasSave ? TITLE_LINES.back : TITLE_LINES.fresh}
           </p>
         </div>
         <span>{VENDOR.full} is fictional. The bug is not.</span>

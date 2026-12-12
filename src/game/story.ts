@@ -52,7 +52,7 @@ export const BRIEFS: Record<string, Brief> = {
       'You are cleared to touch the row next to it. Repeatedly.',
     ],
     win: ['Vault open. You never touched it. Legal loves that.'],
-    fail: ['Nothing flipped. Try a row that is actually next to the vault.'],
+    fail: ['Nothing flipped. The vault is in row 6. You were not close.'],
   },
   sandwich: {
     pre: [
@@ -69,7 +69,7 @@ export const BRIEFS: Record<string, Brief> = {
       'Your window is 32 ticks now. Waste none of them.',
     ],
     win: ['Twice the refresh, same result. They paid for that fix.'],
-    fail: ['Thirty-two ticks is not long. Stop wasting them.'],
+    fail: ['The refresh got there first. It is twice as fast now. Keep up.'],
   },
   'lucky-streak': {
     pre: [
@@ -116,7 +116,7 @@ export const BRIEFS: Record<string, Brief> = {
       'Each refresh you order costs speed. Corvane counts those.',
     ],
     win: ['Held, and cheap. They might even say thank you.'],
-    fail: ['That was the vault. Tighten it up.'],
+    fail: ['That flip was the vault. Corvane noticed.'],
   },
   'flood-warning': {
     pre: [
@@ -124,7 +124,7 @@ export const BRIEFS: Record<string, Brief> = {
       'Five rows in the loop. Count them before you size anything.',
     ],
     win: ['Five rows in, nothing out. Good.'],
-    fail: ['Flooded. Count the rows again.'],
+    fail: ['Flooded. It brought five rows. You planned for fewer.'],
   },
   'blast-radius': {
     pre: [
@@ -140,6 +140,22 @@ export const BRIEFS: Record<string, Brief> = {
 export function briefFor(levelId: string): Brief {
   return BRIEFS[levelId] ?? { pre: [], win: [], fail: [] };
 }
+
+/** What the handler says on the title screen. */
+export const TITLE_LINES = {
+  fresh: 'You are late. The chip is already on the bench.',
+  back: 'Back again. The bench is how you left it.',
+};
+
+/** What the handler says over the campaign map, given the next open chip. */
+export function mapLine(next: { kind: 'attack' | 'defend'; name: string } | null): string {
+  if (!next) return 'Every chip on this bench has been through your hands. Go and break the sandbox.';
+  if (next.kind === 'defend') return `Other chair now. ${next.name} needs a defense.`;
+  return `${next.name} is next. ${VENDOR.mark} is confident. They usually are.`;
+}
+
+/** After "Show me" loads a working answer. */
+export const SHOW_ME_LINE = 'Loaded one that works. Press Run and watch what it does.';
 
 /** The sandbox has no contract. The handler says so once. */
 export const SANDBOX_BRIEF = ['Test socket. Nothing here counts.', 'Change anything. Break whatever you like.'];

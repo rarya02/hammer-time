@@ -1,4 +1,4 @@
-import { CHIPS, HANDLER, VENDOR } from '../../game/story';
+import { CHIPS, HANDLER, VENDOR, mapLine } from '../../game/story';
 import { ATTACK_LEVELS, DEFEND_LEVELS, type Level } from '../../levels';
 import { pct } from '../format';
 import { useGame } from '../game';
@@ -99,11 +99,7 @@ export function MapScreen() {
   const next = ALL.find((l) => !progress[l.id]?.completed);
   const sandbox = sandboxUnlocked(progress, settings.unlockAll);
   const act2 = isUnlocked(DEFEND_LEVELS[0].id, progress, settings.unlockAll);
-  const line = !next
-    ? 'Every chip on this bench has been through your hands. Go and break the sandbox.'
-    : next.kind === 'defend'
-      ? `Other chair now. ${CHIPS[next.id].name} needs a defense.`
-      : `${CHIPS[next.id].name} is next. ${VENDOR.mark} is confident. They usually are.`;
+  const line = mapLine(next ? { kind: next.kind, name: CHIPS[next.id].name } : null);
 
   return (
     <div className="bench map">
