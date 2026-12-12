@@ -82,8 +82,8 @@ export function LevelSelect({ progress, onOpen }: Props) {
                         <span aria-label={`${p.stars ?? 1} of 3 stars`}>
                           {'★'.repeat(p.stars ?? 1)}
                           {'☆'.repeat(3 - (p.stars ?? 1))}
-                        </span>{' '}
-                        best {pct(p.bestOverhead ?? 0)}
+                        </span>
+                        {p.bestOverhead !== undefined && <> best {pct(p.bestOverhead)}</>}
                       </>
                     ) : (
                       'Not cleared'

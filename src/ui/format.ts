@@ -1,7 +1,8 @@
 import type { DefenseSpec } from '../sim';
 
 export function pct(n: number): string {
-  return `${n.toFixed(n < 10 ? 1 : 0)}%`;
+  const rounded = Math.round(n * 10) / 10;
+  return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
 }
 
 export const DEFENSE_NAMES: Record<DefenseSpec['id'], string> = {

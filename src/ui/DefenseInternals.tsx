@@ -85,7 +85,7 @@ function Body({ info }: { info: Internals }) {
       return (
         <>
           <p className="muted">
-            {info.tableSize} counters. At {info.threshold} activations, refresh both neighbors and reset. A new row
+            {info.tableSize} counter{info.tableSize === 1 ? '' : 's'}. At {info.threshold} activations, refresh both neighbors and reset. A new row
             evicts the lowest count, oldest first on ties. Triggers: {info.triggers}.
           </p>
           <table className="mini-table">
@@ -129,7 +129,7 @@ function Body({ info }: { info: Internals }) {
       return (
         <>
           <p className="muted">
-            Misra-Gries: {info.counters} counters plus a spillover. Every {info.threshold} counts, refresh rows within{' '}
+            Misra-Gries: {info.counters} counter{info.counters === 1 ? '' : 's'} plus a spillover. Every {info.threshold} counts, refresh rows within{' '}
             {info.radius}. Triggers: {info.triggers}.
           </p>
           <table className="mini-table">

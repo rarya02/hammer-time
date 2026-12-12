@@ -631,6 +631,13 @@ input[type='range'] {
   min-width: 0;
 }
 
+.btn.selected {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+.presets-panel p {
+  margin-top: 8px !important;
+}
 .presets {
   display: flex;
   flex-wrap: wrap;
@@ -808,6 +815,18 @@ input[type='range'] {
   color: var(--green);
   text-shadow: 0 0 20px rgba(92, 255, 157, 0.4);
   animation: banner-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.result.caveat {
+  border-color: var(--amber);
+}
+.banner.caveat {
+  color: var(--amber);
+  text-shadow: 0 0 20px rgba(255, 181, 71, 0.35);
+}
+.caveat-box {
+  border-left: 3px solid var(--amber);
+  padding: 4px 0 4px 10px;
+  margin: 8px 0;
 }
 .banner.lose {
   color: var(--pink);
