@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canonicalPattern, earnedFromState } from '../game/achievements';
 import { learnedByWinning } from '../game/mechanics';
 import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
@@ -13,9 +13,10 @@ import { PaperPage } from './bench/PaperPage';
 import { SandboxBench } from './bench/SandboxBench';
 import { GameContext, type Game } from './game';
 import { HowReal } from './HowReal';
+import { Intro } from './intro/Intro';
 import { loadProgress, recordResult, saveProgress, type LevelProgress, type Progress } from './progress';
-import { loadSettings, saveSettings, tutorialPending, type Settings } from './settings';
-import { playBlip, setHum, setMix, setMuted, setVolume, unlockAudio, type SoundName } from './sound';
+import { introPending, loadSettings, saveSettings, tutorialPending, type Settings } from './settings';
+import { playBlip, setHum, setMix, setMusic, setMusicVolume, setMuted, setVolume, unlockAudio, type MusicState, type SoundName } from './sound';
 import { TitleScreen } from './TitleScreen';
 
 type Route =
@@ -27,7 +28,29 @@ type Route =
   | { kind: 'manual' }
   | { kind: 'act'; act: 1 | 2 }
   | { kind: 'mixer' }
+  | { kind: 'intro' }
   | { kind: 'how-real' };
+
+/**
+ * What the music does on each screen: the whole theme where the player is
+ * choosing or reading a result, a quiet bed while a chip is on the bench or
+ * a page is being read, and nothing on the mixer, which plays it on request.
+ */
+const MUSIC: Record<Route['kind'], MusicState> = {
+  title: 'full',
+  intro: 'full',
+  bench: 'full',
+  act: 'full',
+  attack: 'bed',
+  defend: 'bed',
+  sandbox: 'bed',
+  manual: 'bed',
+  'how-real': 'bed',
+  mixer: 'off',
+};
+
+/** Keys that are held with other keys and should not count as "any key". */
+const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn', 'OS']);
 
 function parseHash(hash: string): Route {
   const [, section, id] = hash.replace(/^#/, '').split('/');
@@ -44,6 +67,7 @@ function parseHash(hash: string): Route {
   if (section === 'manual') return { kind: 'manual' };
   if (section === 'act' && (id === '1' || id === '2')) return { kind: 'act', act: id === '1' ? 1 : 2 };
   if (section === 'mixer') return { kind: 'mixer' };
+  if (section === 'intro') return { kind: 'intro' };
   if (section === 'how-real') return { kind: 'how-real' };
   return { kind: 'title' };
 }
@@ -61,16 +85,33 @@ function currentHash(): string {
   }
 }
 
+/** Go to another screen without leaving the current one in the browser's history. */
+function replaceHash(hash: string): void {
+  try {
+    window.location.replace(hash);
+  } catch {
+    window.location.hash = hash;
+  }
+}
+
 const FIRST = ATTACK_LEVELS[0].id;
 
 export function App() {
   const [route, setRoute] = useState<Route>(() => parseHash(currentHash()));
   const [progress, setProgress] = useState<Progress>(() => loadProgress());
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  // Power: false until the first key, tap or click of this visit. Browsers allow no sound before it.
+  const [powered, setPowered] = useState(false);
+  const lastHash = useRef(currentHash());
+  // Where the intro was opened from, so a replay ends where it began.
+  const introFrom = useRef('#/');
 
   useEffect(() => {
     const onHash = () => {
-      const next = parseHash(currentHash());
+      const hash = currentHash();
+      const next = parseHash(hash);
+      if (next.kind === 'intro' && parseHash(lastHash.current).kind !== 'intro') introFrom.current = lastHash.current || '#/';
+      lastHash.current = hash;
       // Keep the same object when nothing changed, so focus is not pulled back to the top of the page.
       setRoute((prev) => (sameRoute(prev, next) ? prev : next));
       window.scrollTo({ top: 0 });
@@ -89,26 +130,41 @@ export function App() {
       manual: 'Field Manual | Hammer Time',
       act: route.kind === 'act' ? `Act ${route.act} report | Hammer Time` : '',
       mixer: 'Mixer | Hammer Time',
+      intro: 'What is Rowhammer? | Hammer Time',
       'how-real': 'How real is this? | Hammer Time',
     };
     document.title = titles[route.kind];
-    document.getElementById('main')?.focus({ preventScroll: true });
+    (document.querySelector<HTMLElement>('[data-autofocus]') ?? document.getElementById('main'))?.focus({ preventScroll: true });
   }, [route]);
 
-  // Browsers only allow sound after a gesture, so audio starts on the first one.
-  useEffect(() => {
-    const unlock = () => unlockAudio();
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
-    return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-    };
+  // Browsers only allow sound after a gesture, so audio starts on the first one, and that
+  // first one is also what switches the bench on. Later gestures wake the audio again if
+  // the browser put it to sleep. A click is listened for as well as a press, because
+  // assistive technology can activate a control without a pointer or a key.
+  const power = useCallback(() => {
+    unlockAudio();
+    setPowered(true);
   }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || MODIFIERS.has(e.key)) return;
+      power();
+    };
+    window.addEventListener('pointerdown', power);
+    window.addEventListener('click', power);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', power);
+      window.removeEventListener('click', power);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [power]);
 
   useEffect(() => setMuted(settings.muted), [settings.muted]);
   useEffect(() => setVolume(settings.volume), [settings.volume]);
   useEffect(() => setHum(settings.hum), [settings.hum]);
+  useEffect(() => setMusicVolume(settings.music), [settings.music]);
+  useEffect(() => setMusic(MUSIC[route.kind]), [route.kind]);
   useEffect(() => {
     for (const [name, value] of Object.entries(settings.mix)) setMix(name as SoundName, value);
   }, [settings.mix]);
@@ -188,6 +244,15 @@ export function App() {
 
   const hasCleared = Object.values(progress).some((p) => p.completed);
   const tutorialOnOffer = tutorialPending(settings, hasCleared);
+  // A new player's first viewing ends in the first contract. Any later one is a replay and ends
+  // where it began. Decided when the intro opens, so that marking it seen cannot change its ending.
+  const handsOver = useRef<boolean | null>(null);
+  if (route.kind !== 'intro' || handsOver.current === null) handsOver.current = introPending(settings, hasCleared);
+  const introHandsOver = handsOver.current;
+  const leaveIntro = useCallback(() => {
+    change({ introSeen: true });
+    replaceHash(introHandsOver ? `#/attack/${FIRST}` : introFrom.current);
+  }, [change, introHandsOver]);
   const game = useMemo<Game>(
     () => ({ progress, settings, tutorialOnOffer, change, toggleSound, go, record, failed, learn, award }),
     [progress, settings, tutorialOnOffer, change, toggleSound, go, record, failed, learn, award],
@@ -199,6 +264,10 @@ export function App() {
       screen = (
         <TitleScreen
           progress={progress}
+          // With sound switched off there is nothing to wait for, so the title is simply on.
+          off={!powered && !settings.muted}
+          introFirst={introPending(settings, hasCleared)}
+          onPower={power}
           muted={settings.muted}
           tutorialPending={tutorialOnOffer}
           onToggleSound={toggleSound}
@@ -263,6 +332,9 @@ export function App() {
           <Mixer />
         </PaperPage>
       );
+      break;
+    case 'intro':
+      screen = <Intro handsOver={introHandsOver} onDone={leaveIntro} />;
       break;
     case 'how-real':
       screen = (

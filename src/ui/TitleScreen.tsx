@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 import { CHIPS, HANDLER, TITLE_LINES, VENDOR } from '../game/story';
 import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
 import { Simulation } from '../sim';
@@ -7,18 +7,140 @@ import { Face } from './bench/Intercom';
 import { LogoCanvas } from './bench/LogoCanvas';
 import { GameController } from './controller';
 import { HowToPlay } from './HowToPlay';
-import { prefersReducedMotion } from './motion';
+import { coarsePointer, prefersReducedMotion } from './motion';
 import type { Progress } from './progress';
 import { sfx, startAmbient, stopAmbient } from './sound';
 
 interface Props {
   progress: Progress;
+  /**
+   * True while the bench has no power: nothing has been pressed yet, so the
+   * browser will not play sound. The title waits, dark, for the first input.
+   */
+  off: boolean;
+  /** Play opens the intro first: a new player who has not seen it. */
+  introFirst: boolean;
   muted: boolean;
   /** True while the guided first contract is still on offer. */
   tutorialPending: boolean;
   onToggleSound: () => void;
   onOpen: (hash: string) => void;
   onReplayTutorial: () => void;
+  onPower: () => void;
+}
+
+/** Power-on order: the lamp, the logo and the chip behind it, the menu, the handler. */
+export const TITLE_BOOT_DONE = 4;
+const BOOT_AT = [0, 340, 860, 1200];
+
+/** How long after the finger lifts the menu stays out of reach. */
+const TAP_GUARD_MS = 250;
+
+/**
+ * The power-on ceremony. A title that opens with power already on (a player
+ * coming back from the bench, or one with sound switched off) is simply on.
+ * Returns how far the ceremony has got.
+ */
+function useTitleBoot(off: boolean): { boot: number; ceremony: boolean; guarded: boolean } {
+  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const [boot, setBoot] = useState(off ? 0 : TITLE_BOOT_DONE);
+  const [ceremony] = useState(off);
+  // The press that switches the power on must not also press whatever lights up under it:
+  // a tap ends in a click wherever the finger is, and a held Enter presses the focused button.
+  // So the menu stays out of reach until the finger is up, and Play is not focused until the key is.
+  const held = useRef({ pointer: false, pointerAt: -Infinity, key: false });
+  const [guarded, setGuarded] = useState(off);
+  useEffect(() => {
+    if (!ceremony) return;
+    const h = held.current;
+    const pointerDown = () => {
+      h.pointer = true;
+      h.pointerAt = performance.now();
+    };
+    const pointerUp = () => {
+      h.pointer = false;
+      h.pointerAt = performance.now();
+    };
+    const keyDown = () => void (h.key = true);
+    const keyUp = () => void (h.key = false);
+    window.addEventListener('pointerdown', pointerDown, true);
+    window.addEventListener('pointerup', pointerUp, true);
+    window.addEventListener('pointercancel', pointerUp, true);
+    window.addEventListener('keydown', keyDown, true);
+    window.addEventListener('keyup', keyUp, true);
+    window.addEventListener('blur', keyUp);
+    return () => {
+      window.removeEventListener('pointerdown', pointerDown, true);
+      window.removeEventListener('pointerup', pointerUp, true);
+      window.removeEventListener('pointercancel', pointerUp, true);
+      window.removeEventListener('keydown', keyDown, true);
+      window.removeEventListener('keyup', keyUp, true);
+      window.removeEventListener('blur', keyUp);
+    };
+  }, [ceremony]);
+  useEffect(() => {
+    if (off || !ceremony) return;
+    const h = held.current;
+    // Switched on by a key, or by a control activated without a pointer: nothing is in the way.
+    if (!h.pointer && performance.now() - h.pointerAt > TAP_GUARD_MS) {
+      setGuarded(false);
+      return;
+    }
+    // The click of a tap follows the lift at once. A little after it, the menu is safe to open.
+    let t = 0;
+    const lifted = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setGuarded(false), TAP_GUARD_MS);
+    };
+    if (!h.pointer) lifted();
+    window.addEventListener('pointerup', lifted);
+    window.addEventListener('pointercancel', lifted);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('pointerup', lifted);
+      window.removeEventListener('pointercancel', lifted);
+    };
+  }, [off, ceremony]);
+  useEffect(() => {
+    if (off || !ceremony) return;
+    let waiting = false;
+    const focusNow = () => {
+      window.removeEventListener('keyup', focusNow);
+      document.querySelector<HTMLElement>('.title-deck .runbtn')?.focus({ preventScroll: true });
+    };
+    const focusPlay = () => {
+      if (!held.current.key) return focusNow();
+      waiting = true;
+      window.addEventListener('keyup', focusNow);
+    };
+    const stopWaiting = () => {
+      if (waiting) window.removeEventListener('keyup', focusNow);
+    };
+    if (reduced) {
+      const t = window.setTimeout(() => {
+        setBoot(TITLE_BOOT_DONE);
+        sfx.power(1);
+      }, 0);
+      const f = window.setTimeout(focusPlay, 350);
+      return () => {
+        window.clearTimeout(t);
+        window.clearTimeout(f);
+        stopWaiting();
+      };
+    }
+    const timers = BOOT_AT.map((ms, i) =>
+      window.setTimeout(() => {
+        setBoot(i + 1);
+        sfx.power(i);
+      }, ms),
+    );
+    timers.push(window.setTimeout(focusPlay, BOOT_AT[BOOT_AT.length - 1] + 200));
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      stopWaiting();
+    };
+  }, [off, ceremony, reduced]);
+  return { boot, ceremony, guarded: off || (ceremony && guarded) };
 }
 
 interface Resume {
@@ -39,9 +161,10 @@ export function nextContract(progress: Progress): Resume | null {
 
 /**
  * Attract mode: the first contract attacking itself, over and over, on a
- * chip lying on the bench behind the logo. No sound, nothing to press.
+ * chip lying on the bench behind the logo. Nothing to press. It is heard
+ * faintly, as if from across the room.
  */
-function useAttract(): GameController {
+function useAttract(active: boolean): GameController {
   const controller = useMemo(() => {
     const level = ATTACK_LEVELS[0];
     const c = new GameController(() => new Simulation(level.sim, level.defense), {
@@ -55,7 +178,13 @@ function useAttract(): GameController {
   }, []);
 
   useEffect(() => {
-    if (prefersReducedMotion()) return;
+    if (!active || prefersReducedMotion()) return;
+    const offTicks = controller.onTickEvents((events) => {
+      for (const e of events) {
+        if (e.type === 'activate') sfx.attractHit(1 - controller.lockFraction());
+        else if (e.type === 'flip') sfx.attractFlip();
+      }
+    });
     let timer = window.setTimeout(() => controller.play(), 1200);
     const off = controller.onOutcome(() => {
       // Let the vault open, then start over.
@@ -67,16 +196,28 @@ function useAttract(): GameController {
     return () => {
       window.clearTimeout(timer);
       off();
+      offTicks();
       controller.pause();
     };
-  }, [controller]);
+  }, [controller, active]);
 
   return controller;
 }
 
-export function TitleScreen({ progress, muted, tutorialPending, onToggleSound, onOpen, onReplayTutorial }: Props) {
+/** Menu items tick when the pointer or the keyboard arrives on them. */
+const menuSound = {
+  onPointerEnter: () => sfx.hover(),
+  onFocus: (e: FocusEvent<HTMLElement>) => {
+    // A click focuses what the pointer is already on: that one has been heard.
+    if (!e.currentTarget.matches(':hover')) sfx.hover();
+  },
+};
+
+export function TitleScreen({ progress, off, introFirst, muted, tutorialPending, onToggleSound, onOpen, onReplayTutorial, onPower }: Props) {
   const [showHow, setShowHow] = useState(false);
-  const attract = useAttract();
+  const { boot, ceremony, guarded } = useTitleBoot(off);
+  const attract = useAttract(boot >= 2);
+  const touch = useMemo(() => coarsePointer(), []);
   const hasSave = Object.values(progress).some((p) => p.completed);
   const resume = nextContract(progress);
   const first = ATTACK_LEVELS[0];
@@ -89,12 +230,13 @@ export function TitleScreen({ progress, muted, tutorialPending, onToggleSound, o
   }, []);
 
   const go = (hash: string) => {
-    sfx.click();
+    sfx.select();
     onOpen(hash);
   };
+  const stages = `${off ? 'off' : 'lit'} ${boot >= 2 ? 'logo-on' : ''} ${boot >= 3 ? 'deck-on' : ''} ${boot >= TITLE_BOOT_DONE ? 'all-on' : ''}`;
 
   return (
-    <div className="title2">
+    <div className={`title2 ${stages} ${ceremony ? 'ceremony' : ''}`}>
       <div className="bench-bg" aria-hidden="true">
         <span className="lamp" />
       </div>
@@ -118,46 +260,70 @@ export function TitleScreen({ progress, muted, tutorialPending, onToggleSound, o
       <main id="main" className="title2-main" tabIndex={-1}>
         <p className="dymo">Red team contract / {VENDOR.full}</p>
         <h1 className="visually-hidden">Hammer Time</h1>
-        <LogoCanvas />
+        <LogoCanvas on={boot >= 2} />
         <p className="pitch">Flip one bit you are never allowed to touch.</p>
+        <p className="context">A puzzle game about a real hardware bug.</p>
 
-        <nav className="title-deck" aria-label="Main menu">
-          <span className="screw tl" aria-hidden="true" />
-          <span className="screw tr" aria-hidden="true" />
-          <button type="button" className="runbtn" onClick={() => go(playNew ? `#/attack/${first.id}` : '#/bench')}>
-            Play <small>{playNew ? 'Contract 01' : 'the bench'}</small>
-          </button>
-          <button type="button" className="keybtn" disabled={!hasSave} onClick={() => go(resume ? resume.hash : '#/bench')}>
-            Continue <small>{!hasSave ? 'no save yet' : resume ? resume.label : 'all contracts closed'}</small>
-          </button>
-          <button
-            type="button"
-            className="keybtn"
-            onClick={() => {
-              sfx.click();
-              setShowHow(true);
-            }}
-          >
-            How to play <small>30 seconds</small>
-          </button>
-          <button type="button" className="toggle" role="switch" aria-checked={!muted} onClick={onToggleSound}>
-            <span className="engrave">Sound</span>
-            <span className="toggle-track" aria-hidden="true">
-              <i />
-            </span>
-            <span className="state">{muted ? 'off' : 'on'}</span>
-          </button>
-        </nav>
-        <p className="menu-links">
-          <a href="#/how-real">How real is this?</a>
-          <a href="https://github.com/rarya02/hammer-time">Source</a>
-        </p>
+        <div className="title-menu">
+          {off && (
+            <button type="button" className="power-key" data-autofocus onClick={onPower}>
+              <span className="power-lamp" aria-hidden="true" />
+              <span className="power-word">{touch ? 'Tap to power on' : 'Press any key'}</span>
+              <small>Powers the bench and starts the sound</small>
+            </button>
+          )}
+          {/* While the power is off the menu keeps its place, unlit and out of reach. */}
+          <nav className="title-deck" aria-label="Main menu" inert={guarded} aria-hidden={off || undefined}>
+            <span className="screw tl" aria-hidden="true" />
+            <span className="screw tr" aria-hidden="true" />
+            <button
+              type="button"
+              className="runbtn"
+              {...menuSound}
+              onClick={() => go(playNew ? (introFirst ? '#/intro' : `#/attack/${first.id}`) : '#/bench')}
+            >
+              Play <small>{playNew ? 'Contract 01' : 'the bench'}</small>
+            </button>
+            <button type="button" className="keybtn" disabled={!hasSave} {...menuSound} onClick={() => go(resume ? resume.hash : '#/bench')}>
+              Continue <small>{!hasSave ? 'no save yet' : resume ? resume.label : 'all contracts closed'}</small>
+            </button>
+            <button
+              type="button"
+              className="keybtn"
+              {...menuSound}
+              onClick={() => {
+                sfx.select();
+                setShowHow(true);
+              }}
+            >
+              How to play <small>30 seconds</small>
+            </button>
+            <button type="button" className="keybtn wide" {...menuSound} onClick={() => go('#/intro')}>
+              What is Rowhammer? <small>the bug, in 30 seconds</small>
+            </button>
+            <button type="button" className="toggle" role="switch" aria-checked={!muted} {...menuSound} onClick={onToggleSound}>
+              <span className="engrave">Sound</span>
+              <span className="toggle-track" aria-hidden="true">
+                <i />
+              </span>
+              <span className="state">{muted ? 'off' : 'on'}</span>
+            </button>
+          </nav>
+          <p className="menu-links" inert={guarded} aria-hidden={off || undefined}>
+            <a href="#/how-real" {...menuSound}>
+              How real is this?
+            </a>
+            <a href="https://github.com/rarya02/hammer-time" {...menuSound}>
+              Source
+            </a>
+          </p>
+        </div>
       </main>
 
-      <footer className="title2-foot">
+      <footer className="title2-foot" aria-hidden={off || undefined}>
         <div className="title-parity">
           <span className="unit" aria-hidden="true">
-            <Face mood="idle" talking={false} on />
+            <Face mood="idle" talking={false} on={boot >= TITLE_BOOT_DONE} />
           </span>
           <p className="tape">
             &gt; {HANDLER}: {hasSave ? TITLE_LINES.back : TITLE_LINES.fresh}

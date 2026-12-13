@@ -67,6 +67,11 @@ async function go(hash: string) {
   });
 }
 
+/** The title waits, dark, for the first key of a visit. Every title test starts by pressing one. */
+function powerOn() {
+  fireEvent.keyDown(window, { key: 'k' });
+}
+
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const has = (name: string | RegExp) => screen.queryByRole('button', { name }) !== null;
 const click = (name: string | RegExp) => fireEvent.click(button(name));
@@ -77,6 +82,7 @@ const progress = () => JSON.parse(localStorage.getItem('hammer-time:progress:v1'
 describe('title screen', () => {
   it('shows the logo, the pitch and the menu over an attract mode that asks nothing of the player', () => {
     render(<App />);
+    powerOn();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hammer Time');
     expect(screen.getByText('Flip one bit you are never allowed to touch.')).toBeTruthy();
     expect(has(/^Play/)).toBe(true);
@@ -92,6 +98,7 @@ describe('title screen', () => {
 
   it('runs the attract attack by itself and starts over after the flip', async () => {
     render(<App />);
+    powerOn();
     // Nothing has been pressed. Give it time to start, flip the bit, and reset.
     await act(async () => void (await new Promise((r) => setTimeout(r, 1300))));
     await runFrames(50);
@@ -99,8 +106,10 @@ describe('title screen', () => {
     expect(localStorage.getItem('hammer-time:progress:v1')).toBeNull();
   });
 
-  it('sends a new player from Play straight into the guided first contract', async () => {
+  it('sends a new player who has seen the intro from Play straight into the guided first contract', async () => {
+    localStorage.setItem('hammer-time:settings:v1', JSON.stringify({ introSeen: true }));
     render(<App />);
+    powerOn();
     expect((button(/^Continue/) as HTMLButtonElement).disabled).toBe(true);
     click(/^Play/);
     await go(window.location.hash);
@@ -111,6 +120,7 @@ describe('title screen', () => {
   it('lets a returning player continue at the next open contract', async () => {
     localStorage.setItem('hammer-time:progress:v1', JSON.stringify({ 'first-hammer': { completed: true } }));
     render(<App />);
+    powerOn();
     expect(button(/^Continue/).textContent).toContain('Contract 02 / GYPSUM');
     click(/^Play/);
     expect(window.location.hash).toBe('#/bench');
@@ -125,6 +135,7 @@ describe('title screen', () => {
 
   it('remembers the sound toggle', () => {
     const view = render(<App />);
+    powerOn();
     const toggle = () => screen.getByRole('switch', { name: /Sound/ });
     expect(toggle().getAttribute('aria-checked')).toBe('true');
     fireEvent.click(toggle());
@@ -138,6 +149,7 @@ describe('title screen', () => {
   it('offers the tutorial again from How to play', async () => {
     localStorage.setItem('hammer-time:progress:v1', JSON.stringify({ 'first-hammer': { completed: true } }));
     render(<App />);
+    powerOn();
     click(/^How to play/);
     expect(screen.getByText('Pick a row.')).toBeTruthy();
     click('Play the tutorial');

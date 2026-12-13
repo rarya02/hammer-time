@@ -46,8 +46,12 @@ function layout(words: string[], oneLine: boolean): { cells: Cell[]; cols: numbe
  * lamp, and every few seconds one of them leaks away and flips, until a
  * refresh puts it back. The game's whole story in the title.
  */
-export function LogoCanvas() {
+export function LogoCanvas({ on = true }: { on?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // When the power came on. Lit from the start unless the bench began dark.
+  const onAt = useRef<number | null>(on ? -Infinity : null);
+  if (on && onAt.current === null) onAt.current = performance.now();
+  if (!on) onAt.current = null;
 
   useEffect(() => {
     const canvas = ref.current;
@@ -91,7 +95,13 @@ export function LogoCanvas() {
       ctx.clearRect(-unit, -unit, w + unit * 2, unit * grid.rows + unit * 2);
       const gap = Math.max(1.5, unit * 0.1);
       const t = now - t0;
-      if (!reduced && t > DRAIN + HOLD + SWEEP) {
+      const lit = onAt.current;
+      if (lit === null) {
+        // Power off: the wells are there, with nothing in them.
+        victim = -1;
+        t0 = now + 2600;
+      }
+      if (!reduced && lit !== null && t > DRAIN + HOLD + SWEEP) {
         victim = Math.floor(Math.random() * grid.cells.length);
         t0 = now + 2200 + Math.random() * 2600;
       }
@@ -99,17 +109,19 @@ export function LogoCanvas() {
         const x = cell.x * unit + gap / 2;
         const y = cell.y * unit + gap / 2;
         const s = unit - gap;
-        let level = 1;
+        // Power on fills the letters from left to right, like a refresh crossing the chip.
+        const power = lit === null ? 0 : reduced ? 1 : Math.max(0, Math.min(1, (now - lit - cell.x * 11) / 380));
+        let level = power;
         let flipped = false;
-        let sweep = 0;
+        let sweep = power > 0 && power < 1 ? 0.6 * (1 - power) : 0;
         if (i === victim && t >= 0) {
-          if (t < DRAIN) level = 1 - 0.8 * (t / DRAIN);
+          if (t < DRAIN) level = power * (1 - 0.8 * (t / DRAIN));
           else if (t < DRAIN + HOLD) flipped = true;
           else sweep = 1 - (t - DRAIN - HOLD) / SWEEP;
         }
         // Bloom: each lit cell throws a little light around itself.
-        if (!flipped) {
-          ctx.fillStyle = cell.word === 0 ? 'rgba(255, 236, 190, 0.1)' : 'rgba(255, 170, 50, 0.14)';
+        if (!flipped && power > 0) {
+          ctx.fillStyle = cell.word === 0 ? `rgba(255, 236, 190, ${0.1 * power})` : `rgba(255, 170, 50, ${0.14 * power})`;
           ctx.fillRect(x - s * 0.45, y - s * 0.45, s * 1.9, s * 1.9);
         }
         // The well
@@ -130,6 +142,13 @@ export function LogoCanvas() {
           ctx.stroke();
           return;
         }
+        if (power <= 0) {
+          // An empty well: just the glass edge, so the name can be made out in the dark.
+          ctx.fillStyle = 'rgba(160, 200, 205, 0.1)';
+          ctx.fillRect(x, y, s, 1);
+          ctx.fillRect(x, y, 1, s);
+          return;
+        }
         const shimmer = reduced ? 0 : Math.sin(now * 0.0016 + cell.phase);
         const light = 62 + shimmer * 5;
         ctx.fillStyle = cell.word === 0 ? `hsl(44 60% ${light + 22}%)` : `hsl(36 100% ${light}%)`;
@@ -140,7 +159,7 @@ export function LogoCanvas() {
         ctx.fillRect(x + 1, y + s - 1 - Math.min(fh, s * 0.3), s - 2, Math.min(fh, s * 0.3));
         ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
         ctx.fillRect(x + 2, y + s - 1 - fh + 1, Math.max(1.5, s * 0.12), Math.max(0, fh - 3));
-        if (level < 0.98) {
+        if (level < 0.98 && level > 0.02) {
           ctx.fillStyle = '#fff';
           ctx.fillRect(x + 1, y + s - 1 - fh, s - 2, 2);
         }
@@ -148,7 +167,7 @@ export function LogoCanvas() {
           ctx.fillStyle = `rgba(92, 255, 157, ${0.85 * sweep})`;
           ctx.fillRect(x - 2, y - 2, s + 4, s + 4);
         }
-        if (!reduced) {
+        if (!reduced && power >= 1) {
           const tw = Math.sin(now * 0.0011 + cell.phase * 4);
           if (tw > 0.97) {
             ctx.fillStyle = `rgba(255, 255, 255, ${(tw - 0.97) * 22})`;
