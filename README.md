@@ -14,10 +14,12 @@ It takes under a minute to learn and runs entirely in your browser: [rarya02.git
 - **A test bench at night.** The chip sits in a socket with its lid off, so you can see every cell as a well of charge. Strikes travel along the row, the neighbors jolt and leak, and the lock bit's charge is traced live on an oscilloscope against the line where it flips.
 - **A handler.** PARITY briefs every contract on a paper tape, reacts to how it went, and gives up to three hints if you ask: a nudge, a plain hint, and after three failed runs, a working answer.
 - **Failures that explain themselves.** A failed run says why in plain words, built from what the simulation did, and shows the moment it was decided: the lock bit's low point on a plot, and the defense's table as it stood just before it acted.
+- **A 30-second intro to the bug.** Five pictures, drawn with the game's own cells, say what Rowhammer is before the first contract: buckets of charge, rows that disturb each other, the refresh, one flipped bit, and why it matters. It plays once and can be replayed from the title screen or the Field Manual.
 - **A guided first contract**, one instruction at a time, then one-sentence callouts the first time anything new appears, all filed in a Field Manual you can open from any level.
 - **Stars, a campaign map and eight commendations.** Chips are sealed until the one before is closed, and the end of each act has a report with a spoiler-free result to share.
 - **A sandbox** with every parameter exposed, presets for the four classic attacks, and a probe you can put on any cell.
-- **Synthesized sound.** Every effect is made with the Web Audio API, with a volume control, a separate switch for the bench hum, and a mixer at `#/mixer` for tuning the levels by ear.
+- **Synthesized sound and music.** Every effect and the title theme are made with the Web Audio API. The theme is a low drone, a sparse melody in D minor and a tick that counts out the chip's refresh window; it is composed as it plays, runs about four and a half minutes before its form repeats, and drops to a quiet bed during a level. There are separate controls for volume, music and the bench hum, and a mixer at `#/mixer` for tuning every level by ear.
+- **A bench that powers on.** Browsers only allow sound after a first press, so the title waits dark until you press a key or tap, then the lamp, the logo and the instruments come on. With sound switched off it skips straight to the title.
 - **Accessible.** Everything works from the keyboard, readings are announced to screen readers, nothing is shown by color alone, motion and shake switch off under `prefers-reduced-motion`, and phones get their own layout with the oscilloscope pinned to the top.
 
 ## How to play
@@ -84,6 +86,8 @@ This is a teaching simulation, not an exploit. The numbers are scaled down, sinc
 - Y. Kim et al. *Flipping Bits in Memory Without Accessing Them: An Experimental Study of DRAM Disturbance Errors.* ISCA 2014.
 - P. Frigo et al. *TRRespass: Exploiting the Many Sides of Target Row Refresh.* IEEE S&P 2020.
 - Y. Park et al. *Graphene: Strong yet Lightweight Row Hammer Protection.* MICRO 2020.
+- M. Seaborn and T. Dullien. *Exploiting the DRAM rowhammer bug to gain kernel privileges.* Google Project Zero, 2015.
+- *Phoenix: Rowhammer Attacks on DDR5 with Self-Correcting Synchronization.* ETH Zurich and Google, 2025.
 - Half-Double, disclosed by Google in 2021. Paper: A. Kogler et al. *Half-Double: Hammering From the Next Row Over.* USENIX Security 2022.
 
 ## Project structure
@@ -92,8 +96,9 @@ This is a teaching simulation, not an exploit. The numbers are scaled down, sinc
 src/
   sim/        simulation core: memory, RNG, simulation loop, defenses, Graphene bound
   levels/     levels as data, plus solvability and Graphene proof tests
-  game/       the rules around the sim: story, stars, commendations, mechanics, explanations, sharing
-  ui/         app shell, controller, saved progress and settings, synthesized sound
+  game/       the rules around the sim: intro script, story, stars, commendations, mechanics, explanations, sharing
+  ui/         app shell, controller, saved progress and settings, synthesized sound and music
+  ui/intro/   the "What is Rowhammer?" intro: five scenes drawn as functions of time
   ui/bench/   the bench: die renderer, instruments, deck, result sheets, map, reports, Field Manual, mixer
   styles/     design tokens and the bench world
 ```
