@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { ACHIEVEMENTS } from '../../game/achievements';
 import { shareText, starTotals } from '../../game/share';
 import { CHIPS, HANDLER, LAB, VENDOR, mapLine } from '../../game/story';
 import { ATTACK_LEVELS, DEFEND_LEVELS, type Level } from '../../levels';
 import { pct } from '../format';
 import { useGame } from '../game';
+import { GameMenu } from '../GameMenu';
+import { MenuButton } from '../MenuButton';
 import { CONTRACTS, SANDBOX_AFTER, isUnlocked, sandboxUnlocked } from '../unlock';
 import { BenchBackdrop } from './BenchFrame';
 import { CommendationBoard } from './Commendations';
@@ -85,6 +88,7 @@ function MapChip({ level, index }: { level: Level; index: number }) {
 
 /** The campaign map: the chips laid out along the bench, each one sealed until the one before it is closed. */
 export function MapScreen() {
+  const [menu, setMenu] = useState(false);
   const game = useGame();
   const { progress, settings } = game;
   const { got: total, max } = starTotals(progress);
@@ -125,6 +129,7 @@ export function MapScreen() {
           <a className="plate" href="#/">
             Hammer Time
           </a>
+          <MenuButton onClick={() => setMenu(true)} />
         </div>
       </header>
 
@@ -218,6 +223,7 @@ export function MapScreen() {
           </div>
         </section>
       </main>
+      {menu && <GameMenu where="map" onClose={() => setMenu(false)} />}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import type { IntroPart } from '../game/intro';
 import { Intro } from './intro/Intro';
 import { setMotion } from './motion';
 import { loadProgress, recordResult, saveProgress, type LevelProgress, type Progress } from './progress';
+import { HowToPlay } from './HowToPlay';
 import { SettingsDialog } from './SettingsDialog';
 import { introPending, loadSettings, saveSettings, tutorialPending, withoutProgress, type Settings } from './settings';
 import { playBlip, setEffectsVolume, setHum, setMix, setMusic, setMusicVolume, setMuted, setVolume, unlockAudio, type MusicState, type SoundName } from './sound';
@@ -132,11 +133,14 @@ export function App() {
     return loaded;
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [howOpen, setHowOpen] = useState(false);
   // Power: false until the first key, tap or click of this visit. Browsers allow no sound before it.
   const [powered, setPowered] = useState(false);
   const lastHash = useRef(currentHash());
   // Where the intro was opened from, so a replay ends where it began.
   const introFrom = useRef('#/');
+  // True while the intro on screen is the one a new player's first Play started. That one ends in the first contract.
+  const firstPlay = useRef(false);
   // Where each page was opened from, so its way back leads there.
   const pageFrom = useRef<Partial<Record<PageKind, string>>>({});
 
@@ -147,12 +151,14 @@ export function App() {
       const prevHash = lastHash.current || '#/';
       const prev = parseHash(prevHash);
       if (next.kind === 'intro' && prev.kind !== 'intro') introFrom.current = prevHash;
+      if (next.kind !== 'intro') firstPlay.current = false;
       // Coming back to a page from something it opened (the intro, another page) is not opening it again.
       const returning = (prev.kind === 'intro' && introFrom.current === (hash || '#/')) || (isPage(prev.kind) && pageFrom.current[prev.kind] === (hash || '#/'));
       if (isPage(next.kind) && prev.kind !== next.kind && !returning) pageFrom.current[next.kind] = prevHash;
       lastHash.current = hash;
-      // Settings belong to the screen they were opened on.
+      // Settings and How to play belong to the screen they were opened on.
       setSettingsOpen(false);
+      setHowOpen(false);
       // Keep the same object when nothing changed, so focus is not pulled back to the top of the page.
       setRoute((prev) => (sameRoute(prev, next) ? prev : next));
       window.scrollTo({ top: 0 });
@@ -286,6 +292,7 @@ export function App() {
   }, []);
 
   const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const openHowTo = useCallback(() => setHowOpen(true), []);
   const resetProgress = useCallback(() => {
     setProgress(() => {
       saveProgress({});
@@ -301,20 +308,25 @@ export function App() {
 
   const hasCleared = Object.values(progress).some((p) => p.completed);
   const tutorialOnOffer = tutorialPending(settings, hasCleared);
-  // A new player's first viewing ends in the first contract. Any later one is a replay and ends
-  // where it began. Decided when the intro opens, so that marking it seen cannot change its ending.
-  const handsOver = useRef<boolean | null>(null);
-  if (route.kind !== 'intro' || handsOver.current === null) handsOver.current = introPending(settings, hasCleared);
-  // Only the whole intro counts as seen, and only the whole intro leads into the first contract.
+  // The story plays by itself exactly once: the first time a new player presses Play. It is
+  // marked as shown at that press, not at its end, so going back to the title half way through
+  // does not earn a second showing. That one showing ends in the first contract. Every other
+  // one is a replay, asked for from a menu, and ends where it began.
+  const playFirst = useCallback(() => {
+    firstPlay.current = true;
+    change({ introSeen: true });
+    go('#/intro');
+  }, [change, go]);
   const introPart: IntroPart = route.kind === 'intro' ? route.part : 'all';
-  const introHandsOver = handsOver.current && introPart === 'all';
+  const introHandsOver = route.kind === 'intro' && firstPlay.current && introPart === 'all';
   const leaveIntro = useCallback(() => {
+    // Watching the whole of it from a menu counts as having been shown it, too.
     if (introPart === 'all') change({ introSeen: true });
     replaceHash(introHandsOver ? `#/attack/${FIRST}` : introFrom.current);
   }, [change, introHandsOver, introPart]);
   const game = useMemo<Game>(
-    () => ({ progress, settings, tutorialOnOffer, change, toggleSound, openSettings, resetProgress, go, record, failed, learn, award }),
-    [progress, settings, tutorialOnOffer, change, toggleSound, openSettings, resetProgress, go, record, failed, learn, award],
+    () => ({ progress, settings, tutorialOnOffer, change, toggleSound, openSettings, openHowTo, resetProgress, go, record, failed, learn, award }),
+    [progress, settings, tutorialOnOffer, change, toggleSound, openSettings, openHowTo, resetProgress, go, record, failed, learn, award],
   );
 
   let screen;
@@ -327,15 +339,8 @@ export function App() {
           off={!powered && !settings.muted}
           introFirst={introPending(settings, hasCleared)}
           onPower={power}
-          muted={settings.muted}
-          tutorialPending={tutorialOnOffer}
-          onToggleSound={toggleSound}
-          onSettings={openSettings}
           onOpen={go}
-          onReplayTutorial={() => {
-            change({ tutorialDone: false });
-            go(`#/attack/${FIRST}`);
-          }}
+          onPlayFirst={playFirst}
         />
       );
       break;
@@ -423,6 +428,16 @@ export function App() {
   return (
     <GameContext.Provider value={game}>
       {screen}
+      {howOpen && (
+        <HowToPlay
+          onClose={() => setHowOpen(false)}
+          onTutorial={() => {
+            setHowOpen(false);
+            change({ tutorialDone: false });
+            go(`#/attack/${FIRST}`);
+          }}
+        />
+      )}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       <CommendationToast queue={toasts} onDone={nextToast} />
     </GameContext.Provider>

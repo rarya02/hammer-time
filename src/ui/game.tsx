@@ -12,6 +12,8 @@ export interface Game {
   toggleSound: () => void;
   /** Open the settings panel over whatever is on screen. */
   openSettings: () => void;
+  /** Open How to play over whatever is on screen. */
+  openHowTo: () => void;
   /** Erase every result, commendation and Field Manual entry. Sound and display settings are kept. */
   resetProgress: () => void;
   go: (hash: string) => void;

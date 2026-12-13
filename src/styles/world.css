@@ -1786,15 +1786,6 @@ a.dymo:hover {
   top: -2px;
   left: -2px;
 }
-.title2 .menu-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 28px;
-}
-.title2 .menu-links a {
-  color: #d8d2c0;
-}
 .title2-foot {
   display: flex;
   align-items: flex-end;
@@ -4019,18 +4010,18 @@ a.key {
   filter: brightness(0.4) saturate(0.2);
 }
 .title2 .title-deck,
-.title2 .menu-links {
+.title2 .title-corner {
   transition:
     opacity 0.35s,
     transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .title2:not(.deck-on) .title-deck,
-.title2:not(.deck-on) .menu-links {
+.title2:not(.deck-on) .title-corner {
   opacity: 0;
   transform: translateY(14px);
 }
 .title2.off .title-deck,
-.title2.off .menu-links {
+.title2.off .title-corner {
   visibility: hidden;
 }
 .title2 .title2-foot {
@@ -4116,45 +4107,15 @@ a.key {
   font: 500 0.92rem var(--mono);
   text-shadow: 0 2px 10px #000;
 }
-/* The two chapters of the intro, to watch again. Their names are longer than the keys above them. */
-.title-deck .keybtn.replay {
-  height: 50px;
-  font-size: 0.86rem;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-/* On the narrowest phone the longer label needs a little room inside its key. */
-@media (max-width: 340px) {
-  .title-deck .keybtn.replay {
-    font-size: 0.78rem;
-    letter-spacing: 0.03em;
-  }
-}
 
 /* Nothing on the title hangs past the bottom of the bench: the chip in perspective used to add a few pixels of scroll. */
 .title2 {
   overflow: clip;
 }
-/* The links sit over the lit chip on a short window. Keep them readable there. */
-.title2 .menu-links a {
-  text-shadow:
-    0 1px 2px #000,
-    0 0 10px #000;
-}
 /* A short desktop window: the taller menu gives back the space it took. */
 @media (min-width: 981px) and (max-height: 800px) {
   .title2-main {
     padding-top: 16px;
-  }
-  .title-deck {
-    gap: 8px 14px;
-    padding: 12px 22px;
-  }
-  .title-deck .keybtn {
-    height: 50px;
-  }
-  .title-deck .keybtn.replay {
-    height: 46px;
   }
 }
 
@@ -4854,7 +4815,6 @@ a.where-step:hover {
   }
 }
 
-
 /* A result always ends the same way: next, retry, map. */
 .sheet-actions a.key {
   display: inline-grid;
@@ -4867,20 +4827,6 @@ a.where-step:hover {
   box-shadow: 2px 2px 0 var(--paper-ink);
 }
 
-/* With room to spare the title's menu is three keys across, so two more keys cost no height. */
-@media (min-width: 981px) {
-  .title-deck {
-    grid-template-columns: repeat(3, auto);
-  }
-  .title-deck .keybtn.replay {
-    height: 54px;
-  }
-}
-@media (min-width: 981px) and (max-height: 800px) {
-  .title-deck .keybtn.replay {
-    height: 50px;
-  }
-}
 
 /* With a pointer, the Menu key and the strip share one line, so the top of a contract is no taller than its slip. */
 @media (min-width: 981px) {
@@ -4924,10 +4870,6 @@ a.where-step:hover {
   .bench-top > .slip {
     order: 3;
     flex: 1 1 100%;
-  }
-  /* The pause menu's key moves down into the deck. */
-  .bench-top .menu-btn {
-    display: none;
   }
   .deck-menu {
     display: block;
@@ -5067,8 +5009,193 @@ a.where-step:hover {
   }
 }
 
-/* The narrowest phones: the strip that says where you are closes up, so the Manual stays beside it. */
-@media (max-width: 340px) {
+/* ------------------------------------------------- one button, one menu */
+
+/* The title's panel holds one key: Play, or Continue. */
+.title-deck {
+  display: block;
+  padding: 16px 20px 18px;
+}
+.title-deck .runbtn {
+  width: min(460px, calc(100vw - 72px));
+  min-width: 0;
+  height: 76px;
+  padding: 0 26px;
+  font-size: 1.7rem;
+}
+.title-deck .runbtn small {
+  font-size: 0.82rem;
+}
+/* The three-line button: top right, on the title, the map and every contract. */
+.title-corner {
+  position: absolute;
+  top: 14px;
+  right: 20px;
+  z-index: 3;
+}
+.menu-btn {
+  flex: none;
+  margin: 0;
+  cursor: pointer;
+}
+/* On the map and the contracts it is pinned to the same spot as on the title, whatever the header is doing. */
+@media (min-width: 981px) {
+  .bench-top-right {
+    padding-right: 106px;
+  }
+  /* Measured from the header, which sits inside the bench's own padding. */
+  .bench-top-right .menu-btn {
+    position: absolute;
+    top: 2px;
+    right: 0;
+  }
+}
+@media (min-width: 981px) and (max-height: 860px) {
+  .bench-top-right .menu-btn {
+    top: 6px;
+  }
+}
+/* The line about what is invented sits on the bench, not on the chip. */
+.fine-print {
+  padding: 5px 10px 4px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #1d1d20, #0e0e10);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  color: #e3dfd2;
+  font: 600 0.74rem/1.3 var(--mono);
+  white-space: nowrap;
+}
+
+/* The menu behind the button is the pause menu's panel with different keys in it. */
+.game-menu .pause-panel {
+  width: min(520px, calc(100vw - 20px));
+}
+.menu-keys .keybtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  height: 58px;
+  padding: 0 14px;
+  text-align: left;
+  text-decoration: none;
+  font-size: 0.92rem;
+  letter-spacing: 0.1em;
+}
+.menu-keys .keybtn small {
+  color: #b9b6ac;
+  font: 600 0.72rem var(--mono);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.menu-keys .keybtn.span {
+  grid-column: 1 / -1;
+}
+.menu-keys a.keybtn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.menu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 14px;
+}
+.menu-foot .toggle {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 12px;
+}
+.menu-foot .toggle-track {
+  width: 46px;
+  height: 22px;
+}
+.menu-foot .toggle-track i {
+  top: -2px;
+  left: 22px;
+  width: 26px;
+  height: 26px;
+  transition: left 0.12s;
+}
+.menu-foot .toggle[aria-checked='false'] .toggle-track i {
+  top: -2px;
+  left: -2px;
+}
+
+@media (max-width: 980px) {
+  /* On a phone the button is the three lines alone, big enough for a thumb. */
+  .menu-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 46px;
+    height: 40px;
+    padding: 0;
+    transform: none;
+  }
+  .menu-btn .menu-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .menu-bars {
+    width: 18px;
+    height: 13px;
+  }
+  .title-corner {
+    top: 8px;
+    right: 10px;
+  }
+  /* The label moves down out of the button's way. */
+  .title2-main {
+    padding-top: 62px;
+  }
+  .title-deck {
+    width: auto;
+    max-width: none;
+    padding: 14px 14px 16px;
+  }
+  .title-deck .runbtn {
+    width: min(360px, calc(100vw - 60px));
+    height: 70px;
+    padding: 0 18px;
+    font-size: 1.5rem;
+  }
+  .bench-top-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fine-print {
+    white-space: normal;
+  }
+  .game-menu .pause-panel {
+    width: 100%;
+  }
+  .menu-keys .keybtn {
+    height: 56px;
+    padding: 0 10px;
+    font-size: 0.82rem;
+    letter-spacing: 0.06em;
+  }
+  .menu-foot {
+    margin-top: 12px;
+  }
+  /* Thumb sized, like the keys above them. */
+  .menu-foot .toggle,
+  .menu-foot .key {
+    min-height: 44px;
+  }
+}
+/* A narrow phone: the strip closes up so the Manual and the menu button stay beside it. */
+@media (max-width: 400px) {
   .where {
     font-size: 0.62rem;
     letter-spacing: 0.06em;
@@ -5081,5 +5208,18 @@ a.where-step:hover {
   }
   .crumbs li + li::before {
     margin: 0 4px;
+  }
+  .menu-keys .keybtn {
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+  }
+  .menu-keys .keybtn small {
+    font-size: 0.66rem;
+  }
+}
+/* The narrowest phones have no room for the Manual at the top. It is in the menu, one tap further. */
+@media (max-width: 340px) {
+  .contract-top .manual-btn {
+    display: none;
   }
 }

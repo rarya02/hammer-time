@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INTRO_BEATS, INTRO_CHAPTERS, INTRO_HANDLER, INTRO_SIGN_OFF, RACE } from '../game/intro';
 import { ATTACK_LEVELS } from '../levels';
@@ -69,6 +69,12 @@ async function go(hash: string) {
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const has = (name: string | RegExp) => screen.queryByRole('button', { name }) !== null;
 const click = (name: string | RegExp) => fireEvent.click(button(name));
+/** The three-line button in the corner of the title, and one entry of the panel it opens. */
+const menuButton = () => document.querySelector<HTMLElement>('.title-corner .menu-btn')!;
+const fromMenu = (name: string | RegExp) => {
+  fireEvent.click(menuButton());
+  fireEvent.click(within(document.querySelector<HTMLElement>('dialog.game-menu')!).getByRole('button', { name }));
+};
 const settings = () => JSON.parse(localStorage.getItem('hammer-time:settings:v1') ?? '{}');
 const save = (key: 'settings' | 'progress', value: unknown) => localStorage.setItem(`hammer-time:${key}:v1`, JSON.stringify(value));
 const title = () => document.querySelector('.title2')!;
@@ -131,10 +137,10 @@ describe('power-on gate', () => {
     expect(title().classList.contains('off')).toBe(false);
     // A tap ends in a click wherever the finger is. It must not land on Play.
     expect(document.querySelector('.title-deck')!.hasAttribute('inert')).toBe(true);
-    expect(document.querySelector('.menu-links')!.hasAttribute('inert')).toBe(true);
+    expect(menuButton().hasAttribute('inert')).toBe(true);
     fireEvent.pointerUp(window);
     await waitFor(() => expect(document.querySelector('.title-deck')!.hasAttribute('inert')).toBe(false));
-    expect(document.querySelector('.menu-links')!.hasAttribute('inert')).toBe(false);
+    expect(menuButton().hasAttribute('inert')).toBe(false);
   });
 
   it('does not hand a held key to Play', async () => {
@@ -383,6 +389,83 @@ describe('the intro', () => {
     expect(window.location.hash).toBe('#/attack/first-hammer');
   });
 
+  it('counts as shown from the press of Play: leaving half way does not earn a second showing', async () => {
+    await playFromTitle();
+    expect(settings().introSeen).toBe(true);
+    click(/^Next/);
+    click(/^Next/);
+    expect(line()).toBe(BUG[1].text);
+    // Back to the title by hand, as the browser's back button does.
+    await go('#/');
+    expect(document.querySelector('.intro')).toBeNull();
+    click(/^Play/);
+    await follow();
+    expect(window.location.hash).toBe('#/attack/first-hammer');
+    // The tutorial is still owed. The story is not.
+    expect(document.querySelector('.coach')).not.toBeNull();
+    // Forward again into the story is a replay now: it ends where it was opened, not in the contract.
+    await go('#/');
+    await go('#/intro');
+    click(/^Skip intro/);
+    await follow();
+    expect(window.location.hash).toBe('#/');
+  });
+
+  it('never plays on Continue, on opening a contract, or on coming back to the title', async () => {
+    save('progress', CLEARED);
+    render(<App />);
+    fireEvent.keyDown(window, { key: 'x' });
+    expect(has(/^Play/)).toBe(false);
+    click(/^Continue/);
+    await follow();
+    expect(window.location.hash).toBe('#/attack/sandwich');
+    expect(document.querySelector('.intro')).toBeNull();
+    for (const hash of ['#/bench', '#/attack/first-hammer', '#/attack/sandwich', '#/']) {
+      await go(hash);
+      expect(window.location.hash).toBe(hash);
+      expect(document.querySelector('.intro')).toBeNull();
+    }
+    click(/^Continue/);
+    await follow();
+    expect(window.location.hash).toBe('#/attack/sandwich');
+    expect(settings().introSeen).toBeUndefined();
+
+    // A new player who opens a contract by its address is not shown it there either.
+    cleanup();
+    localStorage.clear();
+    save('settings', { muted: true });
+    window.location.hash = '#/attack/first-hammer';
+    render(<App />);
+    expect(document.querySelector('.intro')).toBeNull();
+    expect(screen.getByText('This is the chip.')).toBeTruthy();
+  });
+
+  it('plays once more after progress is reset, and then never again', async () => {
+    save('progress', CLEARED);
+    save('settings', { muted: true, introSeen: true, tutorialDone: true });
+    window.location.hash = '#/bench';
+    render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
+    click('Reset progress');
+    click('Erase progress');
+    await follow();
+    expect(window.location.hash).toBe('#/');
+    expect(settings().introSeen).toBeUndefined();
+    // A new player again.
+    expect(has(/^Continue/)).toBe(false);
+    click(/^Play/);
+    await follow();
+    expect(window.location.hash).toBe('#/intro');
+    expect(document.querySelectorAll('.pips')).toHaveLength(2);
+    click(/^Skip intro/);
+    await follow();
+    expect(window.location.hash).toBe('#/attack/first-hammer');
+    await go('#/');
+    click(/^Play/);
+    await follow();
+    expect(window.location.hash).toBe('#/attack/first-hammer');
+  });
+
   it('can be skipped at any point, with the button or with Escape', async () => {
     await playFromTitle();
     const steps = 2 + INTRO_BEATS.length;
@@ -401,8 +484,8 @@ describe('the intro', () => {
     for (const presses of [0, HAMMER + 1]) {
       cleanup();
       localStorage.clear();
-      window.location.hash = '#/intro';
-      render(<App />);
+      window.location.hash = '';
+      await playFromTitle();
       for (let i = 0; i < presses; i++) click(/^Next/);
       if (presses) fireEvent.keyDown(window, { key: ' ' });
       fireEvent.keyDown(window, { key: 'Escape' });
@@ -549,17 +632,20 @@ describe('the intro', () => {
     });
   });
 
-  it('never plays unasked for a player with saved progress, who can still replay chapter 1 from the title', async () => {
+  it('never plays unasked for a player with saved progress, who can still replay chapter 1 from the menu', async () => {
     save('progress', CLEARED);
     render(<App />);
     fireEvent.keyDown(window, { key: 'x' });
-    click(/^Play/);
+    click(/^Continue/);
     await follow();
-    expect(window.location.hash).toBe('#/bench');
+    expect(window.location.hash).toBe('#/attack/sandwich');
     expect(settings().introSeen).toBeUndefined();
 
     await go('#/');
-    click(/^What is Rowhammer\?/);
+    // The replays are in the menu, and nowhere on the title itself.
+    expect(has(/^What is Rowhammer\?/)).toBe(false);
+    expect(has(/^The story so far/)).toBe(false);
+    fromMenu(/^What is Rowhammer\?/);
     await follow();
     expect(window.location.hash).toBe('#/intro/bug');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What is Rowhammer?');
@@ -574,14 +660,15 @@ describe('the intro', () => {
     click(/^Done/);
     await follow();
     expect(window.location.hash).toBe('#/');
-    expect(has(/^Play/)).toBe(true);
+    expect(has(/^Continue/)).toBe(true);
+    expect(document.querySelector('dialog.game-menu')).toBeNull();
   });
 
-  it('replays chapter 2 from the title as "The story so far", with the handler signing off for where the player is', async () => {
+  it('replays chapter 2 from the menu as "The story so far", with the handler signing off for where the player is', async () => {
     save('progress', CLEARED);
     render(<App />);
     fireEvent.keyDown(window, { key: 'x' });
-    click(/^The story so far/);
+    fromMenu(/^The story so far/);
     await follow();
     expect(window.location.hash).toBe('#/intro/job');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('The story so far');
@@ -610,7 +697,7 @@ describe('the intro', () => {
   it('does not count a replayed chapter as the intro: a new player who looks first still gets all of it', async () => {
     render(<App />);
     fireEvent.keyDown(window, { key: 'x' });
-    click(/^What is Rowhammer\?/);
+    fromMenu(/^What is Rowhammer\?/);
     await follow();
     expect(window.location.hash).toBe('#/intro/bug');
     fireEvent.keyDown(window, { key: 'Escape' });
@@ -629,7 +716,7 @@ describe('the intro', () => {
     await follow();
     expect(window.location.hash).toBe('#/attack/first-hammer');
     await go('#/');
-    click(/^The story so far/);
+    fromMenu(/^The story so far/);
     await follow();
     expect(window.location.hash).toBe('#/intro/job');
     for (let i = 0; i < JOB.length; i++) click(/^Next/);
@@ -646,7 +733,10 @@ describe('the intro', () => {
     fireEvent.keyDown(window, { key: 'x' });
     click(/^Play/);
     await follow();
-    expect(window.location.hash).toBe('#/bench');
+    // Straight to the first contract, with nobody pointing at things.
+    expect(window.location.hash).toBe('#/attack/first-hammer');
+    expect(document.querySelector('.intro')).toBeNull();
+    expect(document.querySelector('.coach')).toBeNull();
   });
 
   it('has both chapters in the Field Manual, and comes back to it', async () => {

@@ -8,6 +8,7 @@ import { LAYER_NOTE, LAYER_PAGE, useEscape } from '../escape';
 import { useGame } from '../game';
 import { setContractIntensity, setContractMusic } from '../sound';
 import { isUnlocked, placeOf } from '../unlock';
+import { MenuButton } from '../MenuButton';
 import { useShortcuts } from '../useShortcuts';
 import { ManualDialog } from './FieldManual';
 import { PauseMenu } from './PauseMenu';
@@ -184,9 +185,6 @@ export function BenchFrame({ className = '', mainClass = '', levelId, quiet = fa
         </a>
         <header className="bench-top contract-top">
           <div className="bench-top-left">
-            <button type="button" className="dymo menu-btn" onClick={openMenu} aria-haspopup="dialog" aria-keyshortcuts="Escape">
-              <span className="menu-bars" aria-hidden="true" /> Menu
-            </button>
             {/* Where you are, the way back to the map, and the contracts on either side. */}
             <nav className="where" aria-label="Where you are">
               {step('prev')}
@@ -211,12 +209,14 @@ export function BenchFrame({ className = '', mainClass = '', levelId, quiet = fa
           </div>
           {slip}
           <div className="bench-top-right">
-            <button type="button" className="dymo manual-btn" onClick={() => setManual(true)} aria-keyshortcuts="M">
-              Manual
-            </button>
             <a className="plate" href="#/">
               Hammer Time
             </a>
+            <button type="button" className="dymo manual-btn" onClick={() => setManual(true)} aria-keyshortcuts="M">
+              Manual
+            </button>
+            {/* The same button, in the same corner, as on the title and the map. Here it pauses. */}
+            <MenuButton onClick={openMenu} hint="Pause menu (Esc)" />
           </div>
         </header>
 

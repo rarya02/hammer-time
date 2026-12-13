@@ -87,6 +87,9 @@ const sheet = () => document.querySelector<HTMLElement>('.result-sheet');
 const inPause = (name: string | RegExp) => within(pause()!).getByRole('button', { name });
 const inPanel = () => within(panel()!);
 const openMenu = () => fireEvent.click(document.querySelector('.menu-btn')!);
+/** The panel behind the three-line button on the title and on the map. */
+const gameMenu = () => document.querySelector<HTMLElement>('dialog.game-menu');
+const inMenu = (name: string | RegExp) => within(gameMenu()!).getByRole('button', { name });
 const openSettings = () => fireEvent.click(screen.getAllByRole('button', { name: /^Settings/ })[0]);
 const runKey = () => document.querySelector('.deck .runbtn')!.textContent;
 const ticks = () => document.querySelector('.stat-grid dd')!.textContent;
@@ -97,7 +100,8 @@ describe('the settings panel', () => {
   it('opens from the title menu, the campaign map and the pause menu, and is the same panel each time', async () => {
     open('#/');
     expect(panel()).toBeNull();
-    click(/^Settings/);
+    openMenu();
+    fireEvent.click(inMenu(/^Settings/));
     for (const group of ['Sound', 'Display', 'Game', 'About']) expect(inPanel().getByRole('heading', { name: group })).toBeTruthy();
     fireEvent.click(inPanel().getByRole('button', { name: /^Done/ }));
     expect(panel()).toBeNull();
@@ -307,9 +311,8 @@ describe('the settings panel', () => {
     // Back at the title, as a new player: nothing to continue, and the panel is shut.
     expect(window.location.hash).toBe('#/');
     expect(panel()).toBeNull();
-    const resume = screen.getByRole('button', { name: /^Continue/ }) as HTMLButtonElement;
-    expect(resume.disabled).toBe(true);
-    expect(resume.textContent).toContain('no save yet');
+    expect(screen.queryByRole('button', { name: /^Continue/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Play/ }).textContent).toContain('Contract 01 / TALC');
     await go('#/bench');
     expect(screen.queryByRole('link', { name: /Contract 02/ })).toBeNull();
   });
@@ -551,6 +554,105 @@ describe('the pause menu', () => {
   });
 });
 
+describe('the three-line button', () => {
+  const corner = () => document.querySelector<HTMLElement>('.menu-btn')!;
+  /** A key pressed on the thing that has the focus, as the browser delivers it. */
+  const press = (key: string) => fireEvent.keyDown(document.activeElement ?? window, { key });
+
+  it('is the same button in the same corner on the title, the map, every contract and the sandbox', async () => {
+    open('#/', cleared('first-hammer'));
+    const places: Array<[string, string]> = [
+      ['#/', '.title-corner'],
+      ['#/bench', '.bench-top-right'],
+      ['#/attack/sandwich', '.bench-top-right'],
+      ['#/defend/hold-the-line', '.bench-top-right'],
+      ['#/sandbox', '.bench-top-right'],
+    ];
+    for (const [hash, parent] of places) {
+      await go(hash);
+      const all = document.querySelectorAll<HTMLElement>(`${parent} .menu-btn`);
+      expect(all, hash).toHaveLength(1);
+      // The last thing in the corner, so nothing sits to the right of it.
+      expect(all[0].parentElement!.lastElementChild, hash).toBe(all[0]);
+      expect(all[0].tagName).toBe('BUTTON');
+      expect(all[0].textContent).toBe('Menu');
+      expect(all[0].querySelector('.menu-bars')).not.toBeNull();
+      expect(all[0].getAttribute('aria-haspopup')).toBe('dialog');
+      expect(all[0].tabIndex).toBe(0);
+    }
+  });
+
+  it('opens the menu on the title and gives the focus back when Escape closes it', () => {
+    open('#/');
+    corner().focus();
+    fireEvent.click(corner());
+    expect(gameMenu()).not.toBeNull();
+    expect(gameMenu()!.contains(document.activeElement)).toBe(true);
+    press('Escape');
+    expect(gameMenu()).toBeNull();
+    expect(document.activeElement).toBe(corner());
+    // Escape with nothing open does nothing here: the title has nothing to pause.
+    press('Escape');
+    expect(gameMenu()).toBeNull();
+  });
+
+  it('opens the same panel on the map, with the ways off the map in it', async () => {
+    open('#/bench', cleared('first-hammer'));
+    corner().focus();
+    fireEvent.click(corner());
+    const names = [...gameMenu()!.querySelectorAll('.menu-keys > *')].map((el) => el.firstChild!.textContent!.trim());
+    expect(names).toEqual(['Title', 'How to play', 'What is Rowhammer?', 'The story so far', 'Field Manual', 'Settings', 'How real is this?', 'Source']);
+    expect(within(gameMenu()!).getByRole('switch', { name: /Sound/ })).toBeTruthy();
+    press('Escape');
+    expect(gameMenu()).toBeNull();
+    expect(document.activeElement).toBe(corner());
+    fireEvent.click(corner());
+    fireEvent.click(inMenu(/^Title/));
+    expect(window.location.hash).toBe('#/');
+    await follow();
+    expect(gameMenu()).toBeNull();
+  });
+
+  it('opens the pause menu on a contract, and gives the focus back there too', () => {
+    open('#/attack/sandwich');
+    corner().focus();
+    fireEvent.click(corner());
+    expect(pause()).not.toBeNull();
+    expect(gameMenu()).toBeNull();
+    press('Escape');
+    expect(pause()).toBeNull();
+    expect(document.activeElement).toBe(corner());
+  });
+
+  it('closes what was opened from the menu first, then the menu, one press each', () => {
+    open('#/');
+    openMenu();
+    fireEvent.click(inMenu(/^Settings/));
+    expect(panel()).not.toBeNull();
+    escape();
+    expect(panel()).toBeNull();
+    expect(gameMenu()).not.toBeNull();
+    fireEvent.click(inMenu(/^How to play/));
+    const how = () => screen.queryByRole('heading', { name: /How to play/ });
+    expect(how()).not.toBeNull();
+    escape();
+    expect(how()).toBeNull();
+    expect(gameMenu()).not.toBeNull();
+    escape();
+    expect(gameMenu()).toBeNull();
+  });
+
+  it('switches the sound from the menu, and remembers it', () => {
+    open('#/bench');
+    openMenu();
+    const sw = () => within(gameMenu()!).getByRole('switch', { name: /Sound/ });
+    expect(sw().getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(sw());
+    expect(sw().getAttribute('aria-checked')).toBe('true');
+    expect(saved('settings').muted).toBe(false);
+  });
+});
+
 describe('where you are', () => {
   const where = () => within(screen.getByRole('navigation', { name: 'Where you are' }));
   const stepTo = (to: 'prev' | 'next') => document.querySelector<HTMLElement>(`.where [data-where="${to}"]`);
@@ -647,9 +749,11 @@ describe('the result sheet', () => {
 describe('the ways back', () => {
   it('goes from the title to the map and from the map to the title', async () => {
     open('#/', cleared('first-hammer'));
-    click(/^Campaign map/);
+    openMenu();
+    fireEvent.click(inMenu(/^Campaign map/));
     expect(window.location.hash).toBe('#/bench');
     await follow();
+    expect(gameMenu()).toBeNull();
     const nav = within(screen.getByRole('navigation', { name: 'Navigation' }));
     expect(nav.getByRole('link', { name: 'Title' }).getAttribute('href')).toBe('#/');
     expect(nav.getByRole('button', { name: 'Settings' })).toBeTruthy();

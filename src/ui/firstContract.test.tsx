@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
 import { App } from './App';
 
 /**
@@ -80,20 +81,70 @@ const settings = () => JSON.parse(localStorage.getItem('hammer-time:settings:v1'
 const progress = () => JSON.parse(localStorage.getItem('hammer-time:progress:v1') ?? '{}');
 
 describe('title screen', () => {
-  it('shows the logo, the pitch and the menu over an attract mode that asks nothing of the player', () => {
+  /** Everything that is not the one button is behind the three-line button. */
+  const openMenu = () => fireEvent.click(document.querySelector('.title-corner .menu-btn')!);
+  const menu = () => document.querySelector<HTMLElement>('dialog.game-menu');
+
+  it('shows the logo, the pitch and one button over an attract mode that asks nothing of the player', () => {
     render(<App />);
     powerOn();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hammer Time');
     expect(screen.getByText('Flip one bit you are never allowed to touch.')).toBeTruthy();
-    expect(has(/^Play/)).toBe(true);
-    expect(has(/^How to play/)).toBe(true);
-    expect(screen.getByRole('switch', { name: /Sound/ })).toBeTruthy();
+    expect(screen.getByText('A puzzle game about a real hardware bug.')).toBeTruthy();
+    // One button in the panel, and nothing else: no second key, no switch, no links under it.
+    const deck = document.querySelector('.title-deck')!;
+    expect(deck.querySelectorAll('button, a, [role="switch"]')).toHaveLength(1);
+    expect(deck.querySelector('button')!.textContent).toMatch(/^Play/);
+    expect(document.querySelector('.menu-links')).toBeNull();
+    expect(document.querySelector('.title2-main')!.querySelectorAll('a')).toHaveLength(0);
+    expect(has(/^How to play/)).toBe(false);
+    expect(screen.queryByRole('switch', { name: /Sound/ })).toBeNull();
     // The chip behind the logo and the logo itself are decoration: hidden from assistive tech, no row keys.
     const attract = document.querySelector('.attract')!;
     expect(attract.getAttribute('aria-hidden')).toBe('true');
     expect(attract.querySelector('canvas')).not.toBeNull();
     expect(attract.querySelector('button')).toBeNull();
     expect(document.querySelector('canvas.logo-canvas')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('keeps everything else behind the three-line button, in one panel', () => {
+    render(<App />);
+    powerOn();
+    expect(menu()).toBeNull();
+    const corner = document.querySelector<HTMLElement>('.title-corner .menu-btn')!;
+    expect(corner.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(corner.textContent).toBe('Menu');
+    openMenu();
+    const inMenu = within(menu()!);
+    expect(inMenu.getByRole('heading', { name: 'Menu' })).toBeTruthy();
+    const items = [...menu()!.querySelectorAll('.menu-keys > *')].map((el) => el.firstChild!.textContent!.trim());
+    expect(items).toEqual(['Campaign map', 'How to play', 'What is Rowhammer?', 'The story so far', 'Settings', 'How real is this?', 'Source']);
+    expect(inMenu.getByRole('link', { name: /^How real is this\?/ }).getAttribute('href')).toBe('#/how-real');
+    expect(inMenu.getByRole('link', { name: /^Source/ }).getAttribute('href')).toBe('https://github.com/rarya02/hammer-time');
+    expect(inMenu.getByRole('switch', { name: /Sound/ })).toBeTruthy();
+    // Escape closes it, and so does its own key.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(menu()).toBeNull();
+    openMenu();
+    fireEvent.click(within(menu()!).getByRole('button', { name: /^Close/ }));
+    expect(menu()).toBeNull();
+  });
+
+  it('goes to the campaign map from the menu', async () => {
+    render(<App />);
+    powerOn();
+    openMenu();
+    fireEvent.click(within(menu()!).getByRole('button', { name: /^Campaign map/ }));
+    expect(window.location.hash).toBe('#/bench');
+    await go(window.location.hash);
+    expect(menu()).toBeNull();
+    expect(screen.getByText(/of 27 stars/)).toBeTruthy();
+  });
+
+  it('says where the fiction ends, on a label of its own', () => {
+    render(<App />);
+    powerOn();
+    expect(document.querySelector('.title2-foot .fine-print')!.textContent).toBe('Corvane Memory Systems is fictional. The bug is not.');
   });
 
   it('runs the attract attack by itself and starts over after the flip', async () => {
@@ -106,25 +157,24 @@ describe('title screen', () => {
     expect(localStorage.getItem('hammer-time:progress:v1')).toBeNull();
   });
 
-  it('sends a new player who has seen the intro from Play straight into the guided first contract', async () => {
+  it('says Play to a new player, and sends one who has been shown the story straight into the guided first contract', async () => {
     localStorage.setItem('hammer-time:settings:v1', JSON.stringify({ introSeen: true }));
     render(<App />);
     powerOn();
-    expect((button(/^Continue/) as HTMLButtonElement).disabled).toBe(true);
+    expect(has(/^Continue/)).toBe(false);
+    expect(button(/^Play/).textContent).toContain('Contract 01 / TALC');
     click(/^Play/);
     await go(window.location.hash);
     expect(window.location.hash).toBe('#/attack/first-hammer');
     expect(screen.getByText('This is the chip.')).toBeTruthy();
   });
 
-  it('lets a returning player continue at the next open contract', async () => {
+  it('says Continue to a returning player, with the next open contract under it', async () => {
     localStorage.setItem('hammer-time:progress:v1', JSON.stringify({ 'first-hammer': { completed: true } }));
     render(<App />);
     powerOn();
+    expect(has(/^Play/)).toBe(false);
     expect(button(/^Continue/).textContent).toContain('Contract 02 / GYPSUM');
-    click(/^Play/);
-    expect(window.location.hash).toBe('#/bench');
-    await go('#/');
     click(/^Continue/);
     await go(window.location.hash);
     expect(window.location.hash).toBe('#/attack/sandwich');
@@ -133,9 +183,20 @@ describe('title screen', () => {
     expect(coach()).toBeNull();
   });
 
-  it('remembers the sound toggle', () => {
+  it('sends a player who has closed everything to the map', async () => {
+    const all = Object.fromEntries([...ATTACK_LEVELS, ...DEFEND_LEVELS].map((l) => [l.id, { completed: true }]));
+    localStorage.setItem('hammer-time:progress:v1', JSON.stringify(all));
+    render(<App />);
+    powerOn();
+    expect(button(/^Continue/).textContent).toContain('all contracts closed');
+    click(/^Continue/);
+    expect(window.location.hash).toBe('#/bench');
+  });
+
+  it('remembers the sound switch in the menu', () => {
     const view = render(<App />);
     powerOn();
+    openMenu();
     const toggle = () => screen.getByRole('switch', { name: /Sound/ });
     expect(toggle().getAttribute('aria-checked')).toBe('true');
     fireEvent.click(toggle());
@@ -143,15 +204,22 @@ describe('title screen', () => {
     expect(settings().muted).toBe(true);
     view.unmount();
     render(<App />);
+    openMenu();
     expect(toggle().getAttribute('aria-checked')).toBe('false');
   });
 
-  it('offers the tutorial again from How to play', async () => {
+  it('offers the tutorial again from How to play, in the menu', async () => {
     localStorage.setItem('hammer-time:progress:v1', JSON.stringify({ 'first-hammer': { completed: true } }));
     render(<App />);
     powerOn();
+    openMenu();
     click(/^How to play/);
     expect(screen.getByText('Pick a row.')).toBeTruthy();
+    // Escape closes How to play first, and the menu is still there under it.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByText('Pick a row.')).toBeNull();
+    expect(menu()).not.toBeNull();
+    click(/^How to play/);
     click('Play the tutorial');
     await go(window.location.hash);
     expect(window.location.hash).toBe('#/attack/first-hammer');

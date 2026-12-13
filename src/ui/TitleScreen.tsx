@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
-import { INTRO_CHAPTERS } from '../game/intro';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHIPS, HANDLER, LAB, TITLE_LINES, VENDOR } from '../game/story';
 import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
 import { Simulation } from '../sim';
@@ -7,7 +6,8 @@ import { DieCanvas } from './bench/DieCanvas';
 import { Face } from './bench/Intercom';
 import { LogoCanvas } from './bench/LogoCanvas';
 import { GameController } from './controller';
-import { HowToPlay } from './HowToPlay';
+import { GameMenu } from './GameMenu';
+import { MenuButton } from './MenuButton';
 import { coarsePointer, prefersReducedMotion, useReducedMotion } from './motion';
 import type { Progress } from './progress';
 import { sfx, startAmbient, stopAmbient } from './sound';
@@ -19,16 +19,11 @@ interface Props {
    * browser will not play sound. The title waits, dark, for the first input.
    */
   off: boolean;
-  /** Play opens the intro first: a new player who has not seen it. */
+  /** Play opens the story first: a new player who has not been shown it. */
   introFirst: boolean;
-  muted: boolean;
-  /** True while the guided first contract is still on offer. */
-  tutorialPending: boolean;
-  onToggleSound: () => void;
-  /** Open the settings panel. */
-  onSettings: () => void;
   onOpen: (hash: string) => void;
-  onReplayTutorial: () => void;
+  /** A new player's first press of Play: the story, once, and then the first contract. */
+  onPlayFirst: () => void;
   onPower: () => void;
 }
 
@@ -207,25 +202,15 @@ function useAttract(active: boolean): GameController {
   return controller;
 }
 
-/** Menu items tick when the pointer or the keyboard arrives on them. */
-const menuSound = {
-  onPointerEnter: () => sfx.hover(),
-  onFocus: (e: FocusEvent<HTMLElement>) => {
-    // A click focuses what the pointer is already on: that one has been heard.
-    if (!e.currentTarget.matches(':hover')) sfx.hover();
-  },
-};
-
-export function TitleScreen({ progress, off, introFirst, muted, tutorialPending, onToggleSound, onSettings, onOpen, onReplayTutorial, onPower }: Props) {
-  const [showHow, setShowHow] = useState(false);
+export function TitleScreen({ progress, off, introFirst, onOpen, onPlayFirst, onPower }: Props) {
+  const [menu, setMenu] = useState(false);
   const { boot, ceremony, guarded } = useTitleBoot(off);
   const attract = useAttract(boot >= 2);
   const touch = useMemo(() => coarsePointer(), []);
   const hasSave = Object.values(progress).some((p) => p.completed);
   const resume = nextContract(progress);
   const first = ATTACK_LEVELS[0];
-  // A new player goes straight to the guided first contract. Everyone else picks from the bench.
-  const playNew = tutorialPending && !hasSave;
+  const firstLabel = `Contract 01 / ${CHIPS[first.id].name}`;
 
   useEffect(() => {
     startAmbient();
@@ -277,70 +262,38 @@ export function TitleScreen({ progress, off, introFirst, muted, tutorialPending,
               <small>Powers the bench and starts the sound</small>
             </button>
           )}
-          {/* While the power is off the menu keeps its place, unlit and out of reach. */}
-          <nav className="title-deck" aria-label="Main menu" inert={guarded} aria-hidden={off || undefined}>
+          {/* One button. While the power is off it keeps its place, unlit and out of reach. */}
+          <div className="title-deck" inert={guarded} aria-hidden={off || undefined}>
             <span className="screw tl" aria-hidden="true" />
             <span className="screw tr" aria-hidden="true" />
-            <button
-              type="button"
-              className="runbtn"
-              {...menuSound}
-              onClick={() => go(playNew ? (introFirst ? '#/intro' : `#/attack/${first.id}`) : '#/bench')}
-            >
-              Play <small>{playNew ? 'Contract 01' : 'the bench'}</small>
-            </button>
-            <button type="button" className="keybtn" disabled={!hasSave} {...menuSound} onClick={() => go(resume ? resume.hash : '#/bench')}>
-              Continue <small>{!hasSave ? 'no save yet' : resume ? resume.label : 'all contracts closed'}</small>
-            </button>
-            <button type="button" className="keybtn" {...menuSound} onClick={() => go('#/bench')}>
-              Campaign map <small>every contract</small>
-            </button>
-            <button
-              type="button"
-              className="keybtn"
-              {...menuSound}
-              onClick={() => {
-                sfx.select();
-                setShowHow(true);
-              }}
-            >
-              How to play <small>30 seconds</small>
-            </button>
-            <button
-              type="button"
-              className="keybtn"
-              aria-haspopup="dialog"
-              {...menuSound}
-              onClick={() => {
-                sfx.select();
-                onSettings();
-              }}
-            >
-              Settings <small>sound, display, game</small>
-            </button>
-            {INTRO_CHAPTERS.map((c) => (
-              <button key={c.id} type="button" className="keybtn replay" {...menuSound} onClick={() => go(`#/intro/${c.id}`)}>
-                {c.menu} <small>{c.title.toLowerCase()}</small>
+            {hasSave ? (
+              // A returning player carries on where they left off. The story never plays here.
+              <button type="button" className="runbtn" onPointerEnter={() => sfx.hover()} onClick={() => go(resume ? resume.hash : '#/bench')}>
+                Continue <small>{resume ? resume.label : 'all contracts closed'}</small>
               </button>
-            ))}
-            <button type="button" className="toggle" role="switch" aria-checked={!muted} {...menuSound} onClick={onToggleSound}>
-              <span className="engrave">Sound</span>
-              <span className="toggle-track" aria-hidden="true">
-                <i />
-              </span>
-              <span className="state">{muted ? 'off' : 'on'}</span>
-            </button>
-          </nav>
-          <p className="menu-links" inert={guarded} aria-hidden={off || undefined}>
-            <a href="#/how-real" {...menuSound}>
-              How real is this?
-            </a>
-            <a href="https://github.com/rarya02/hammer-time" {...menuSound}>
-              Source
-            </a>
-          </p>
+            ) : (
+              // A new player's first press plays the story, once. After that it is the first contract.
+              <button
+                type="button"
+                className="runbtn"
+                onPointerEnter={() => sfx.hover()}
+                onClick={() => {
+                  if (!introFirst) return go(`#/attack/${first.id}`);
+                  sfx.select();
+                  onPlayFirst();
+                }}
+              >
+                Play <small>{firstLabel}</small>
+              </button>
+            )}
+          </div>
         </div>
       </main>
+
+      {/* Everything else is behind the three-line button, in the same corner as on the map and the contracts. */}
+      <div className="title-corner" aria-hidden={off || undefined}>
+        <MenuButton onClick={() => setMenu(true)} inert={guarded} />
+      </div>
 
       <footer className="title2-foot" aria-hidden={off || undefined}>
         <div className="title-parity">
@@ -351,18 +304,10 @@ export function TitleScreen({ progress, off, introFirst, muted, tutorialPending,
             &gt; {HANDLER}: {hasSave ? TITLE_LINES.back : TITLE_LINES.fresh}
           </p>
         </div>
-        <span>{VENDOR.full} is fictional. The bug is not.</span>
+        <span className="fine-print">{VENDOR.full} is fictional. The bug is not.</span>
       </footer>
 
-      {showHow && (
-        <HowToPlay
-          onClose={() => setShowHow(false)}
-          onTutorial={() => {
-            setShowHow(false);
-            onReplayTutorial();
-          }}
-        />
-      )}
+      {menu && <GameMenu where="title" onClose={() => setMenu(false)} />}
     </div>
   );
 }
