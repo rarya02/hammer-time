@@ -30,9 +30,9 @@ export function explainHeld(level: AttackLevel, pattern: readonly number[], trac
     const nearest = rows.reduce((best, r) => (Math.abs(r - lockRow) < Math.abs(best - lockRow) ? r : best), rows[0]);
     const gap = Math.abs(nearest - lockRow);
     if (gap > 1) {
-      return `Row ${pad2(nearest)} is ${gap} rows away from the lock bit. A strike only drains the rows right next to it, so row ${pad2(lockRow)} never lost any charge.`;
+      return `Row ${pad2(nearest)} is ${gap} rows away from the lock bit. Opening a row only makes the rows right next to it leak, so row ${pad2(lockRow)} never leaked.`;
     }
-    return `Row ${pad2(lockRow)} never lost any charge. Every strike next to it was undone on the same tick.`;
+    return `Row ${pad2(lockRow)} is still full. Each time a row next to it was opened, the leak was undone on the same tick.`;
   }
 
   if (save) {
@@ -47,7 +47,7 @@ export function explainHeld(level: AttackLevel, pattern: readonly number[], trac
     }
     switch (save.internals.id) {
       case 'para':
-        return `${was} Then PARA's coin came up on your strike of ${struck}, and it refreshed the rows on both sides, row ${pad2(lockRow)} included.`;
+        return `${was} Then PARA's coin came up as you opened ${struck}, and it refreshed the rows on both sides, row ${pad2(lockRow)} included.`;
       case 'trr':
         return `${was} Then TRR counted ${struck} for the ${ordinal(save.internals.threshold)} time and refreshed the rows on both sides, row ${pad2(lockRow)} included.`;
       case 'graphene':
@@ -83,20 +83,20 @@ export function explainBreach(level: DefendLevel, spec: DefenseSpec, flipRow: nu
       return `${where} Refreshing ${spec.multiplier} ${spec.multiplier === 1 ? 'time' : 'times'} per window still leaves gaps long enough for this attacker.`;
     case 'para': {
       const hits = internals?.id === 'para' ? internals.hits : 0;
-      return `${where} PARA's coin came up ${hits} ${hits === 1 ? 'time' : 'times'} before that, but a long enough run of strikes went by without it.`;
+      return `${where} PARA's coin came up ${hits} ${hits === 1 ? 'time' : 'times'} before that, but the attacker got a long enough run without it.`;
     }
     case 'trr':
       if (spec.tableSize < attackers.length) {
         return `${where} The table holds ${spec.tableSize} ${spec.tableSize === 1 ? 'row' : 'rows'} and the attacker cycles through ${attackers.length}, so every row was pushed out before it reached ${spec.threshold}.`;
       }
       if (far) {
-        return `${where} TRR refreshed the rows next to the attacker. The bit that flipped is two rows away, and each of those refreshes is a strike on it.`;
+        return `${where} TRR refreshed the rows next to the attacker. The bit that flipped is two rows away, and each of those refreshes opens a row right next to it.`;
       }
-      return `${where} TRR waits for ${spec.threshold} strikes on a row before it acts. The bit gave way first.`;
+      return `${where} TRR waits until a row has been opened ${spec.threshold} times before it acts. The bit flipped first.`;
     case 'graphene':
       if (far && spec.radius < 2) {
-        return `${where} Graphene refreshed only the rows next to the attacker. The bit that flipped is two rows away, and each of those refreshes is a strike on it.`;
+        return `${where} Graphene refreshed only the rows next to the attacker. The bit that flipped is two rows away, and each of those refreshes opens a row right next to it.`;
       }
-      return `${where} Graphene waits for ${spec.threshold} strikes on a row before it acts. The bit gave way first.`;
+      return `${where} Graphene waits until a row has been opened ${spec.threshold} times before it acts. The bit flipped first.`;
   }
 }

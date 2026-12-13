@@ -198,7 +198,7 @@ export function DieCanvas({ controller, addableRows = [], scriptedRows = [], onR
               );
             }
             const isScripted = scriptedRows.includes(r);
-            const role = isScripted ? 'Attacker, scripted' : isTarget ? 'Target' : 'Victim, locked';
+            const role = isScripted ? 'Attacker, scripted' : isTarget ? 'Lock bit row, off limits' : 'Locked';
             return (
               <div key={r} className={`row-slot ${isTarget ? 'locked' : ''} ${isScripted ? 'scripted' : ''}`} data-row-label={r}>
                 <span className="visually-hidden">{`Row ${r}, ${role}.`}</span>

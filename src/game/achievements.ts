@@ -35,7 +35,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'unassisted',
     title: 'Unassisted',
-    requirement: 'Close a contract or a design without asking for a hint.',
+    requirement: 'Close a contract without asking for a hint.',
     note: 'You did not ask me anything. I am fine with that.',
   },
   {
@@ -53,13 +53,13 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'clean-break',
     title: 'Clean break',
-    requirement: 'Three stars on every contract that can be won.',
+    requirement: 'Three stars on every contract in Act 1 that can be won.',
     note: 'Six chips, eighteen stars. Corvane has stopped returning my calls.',
   },
   {
     id: 'tight-ship',
     title: 'Tight ship',
-    requirement: 'Three stars on every design.',
+    requirement: 'Three stars on every contract in Act 2.',
     note: 'Nothing flips and nobody pays for it. That is the whole job.',
   },
   {

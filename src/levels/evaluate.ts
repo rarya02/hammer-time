@@ -79,13 +79,13 @@ export function checkSizing(level: DefendLevel, spec: DefenseSpec): SizingResult
         const need = minGrapheneCounters(config.refreshInterval, spec.threshold);
         return {
           sound: false,
-          reason: `Graphene has ${spec.counters} counter${spec.counters === 1 ? '' : 's'} for threshold ${spec.threshold} and ${config.refreshInterval} activations per window. It needs at least ${need}, or decoy rows can push a real aggressor out before it is caught.`,
+          reason: `Graphene has ${spec.counters} counter${spec.counters === 1 ? '' : 's'} for threshold ${spec.threshold} and ${config.refreshInterval} ticks per window. It needs at least ${need}, or decoy rows can push one of the attacker's real rows out before it is caught.`,
         };
       }
       if (g.violations.some((v) => v.startsWith('A2'))) {
         return {
           sound: false,
-          reason: 'Rows two away also leak on this chip, but the radius only covers adjacent rows.',
+          reason: 'Rows two away also leak on this chip, but the radius only covers the rows right next to the attacker.',
         };
       }
       return { sound: true };

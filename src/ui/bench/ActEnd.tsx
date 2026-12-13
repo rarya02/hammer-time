@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ACHIEVEMENTS } from '../../game/achievements';
 import { starTotals, shareText } from '../../game/share';
-import { ACT_END, CHIPS, HANDLER, VENDOR } from '../../game/story';
+import { ACT_END, CHIPS, HANDLER, LAB, VENDOR } from '../../game/story';
 import { ATTACK_LEVELS, DEFEND_LEVELS, type Level } from '../../levels';
 import { pct } from '../format';
 import { useGame } from '../game';
@@ -50,7 +50,7 @@ export function ActEnd({ act }: { act: 1 | 2 }) {
           <article className="paper manual">
             <div className="sheet-frame">
               <h1 className="manual-title">Act {act} report</h1>
-              <p>This report is not written yet. Close the last {act === 1 ? 'contract' : 'design'} of Act {act} first.</p>
+              <p>This report is not written yet. Close the last contract of Act {act} first.</p>
               <a className="key primary" href="#/bench">
                 Back to the bench
               </a>
@@ -63,7 +63,7 @@ export function ActEnd({ act }: { act: 1 | 2 }) {
 
   const unlocked =
     act === 1
-      ? ['Act 2: three designs for the ADAMANT chip, from the other chair.', 'The test socket, with every parameter exposed.']
+      ? ['Act 2: Corvane is the customer now. Three contracts to defend its ADAMANT chip.', 'The test socket, with every parameter exposed.']
       : ['Every chip stays on the bench for another go.', left > 0 ? `${left} ${left === 1 ? 'commendation' : 'commendations'} still to earn.` : 'Every commendation is earned.'];
 
   return (
@@ -98,20 +98,20 @@ export function ActEnd({ act }: { act: 1 | 2 }) {
         <article className="paper report">
           <div className="sheet-frame">
             <header className="sheet-head">
-              <p className="sheet-vendor">{VENDOR.full}</p>
-              <p className="manual-head">{act === 1 ? 'Red team audit / final report' : 'Design review / final report'}</p>
+              <p className="sheet-vendor">{LAB.full}</p>
+              <p className="manual-head">{act === 1 ? `Test report / ${VENDOR.mark} chips CV14 to CV23` : `Defense review / prepared for ${VENDOR.full}`}</p>
             </header>
-            <h1 className="manual-title">{act === 1 ? 'Act 1: the audit' : 'Act 2: the redesign'}</h1>
+            <h1 className="manual-title">{act === 1 ? 'Act 1: the tests' : 'Act 2: the defense'}</h1>
             <p className="stamp good report-stamp" aria-hidden="true">
               Act {act} closed
-              <small>{act === 1 ? 'Seven chips examined' : 'Three designs signed off'}</small>
+              <small>{act === 1 ? 'Seven chips tested' : 'Three defenses signed off'}</small>
             </p>
 
             <table className="report-table">
-              <caption className="visually-hidden">Results for every {act === 1 ? 'contract' : 'design'} in Act {act}</caption>
+              <caption className="visually-hidden">Results for every contract in Act {act}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{act === 1 ? 'Contract' : 'Design'}</th>
+                  <th scope="col">Contract</th>
                   <th scope="col">Chip</th>
                   <th scope="col">Stars</th>
                   <th scope="col">Best</th>
@@ -135,7 +135,7 @@ export function ActEnd({ act }: { act: 1 | 2 }) {
                   return (
                     <tr key={l.id}>
                       <td>
-                        {pad2(i + 1)} {l.title}
+                        {pad2((act === 1 ? 0 : ATTACK_LEVELS.length) + i + 1)} {l.title}
                       </td>
                       <td>
                         {chip.code} {chip.name}
@@ -151,7 +151,7 @@ export function ActEnd({ act }: { act: 1 | 2 }) {
               <b>
                 {actTotals.got} of {actTotals.max}
               </b>{' '}
-              stars in Act {act}. {all.got} of {all.max} over the whole audit.
+              stars in Act {act}. {all.got} of {all.max} over both acts.
             </p>
 
             <h2 className="sheet-h">Unlocked</h2>
@@ -178,7 +178,7 @@ export function ActEnd({ act }: { act: 1 | 2 }) {
                   Open the test socket
                 </a>
               )}
-              <ShareButton text={shareText(progress, act === 1 ? 'Hammer Time, Act 1 closed' : 'Hammer Time, audit closed')} />
+              <ShareButton text={shareText(progress, act === 1 ? 'Hammer Time, Act 1 closed' : 'Hammer Time, both acts closed')} />
               <a className="key" href="#/bench">
                 Back to the bench
               </a>

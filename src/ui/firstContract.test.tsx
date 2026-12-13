@@ -114,7 +114,7 @@ describe('title screen', () => {
     click(/^Play/);
     await go(window.location.hash);
     expect(window.location.hash).toBe('#/attack/first-hammer');
-    expect(screen.getByText('This is memory.')).toBeTruthy();
+    expect(screen.getByText('This is the chip.')).toBeTruthy();
   });
 
   it('lets a returning player continue at the next open contract', async () => {
@@ -163,7 +163,7 @@ describe('guided first contract', () => {
   it('starts with one instruction and only the controls it needs', () => {
     window.location.hash = '#/attack/first-hammer';
     render(<App />);
-    expect(screen.getByText('This is memory.')).toBeTruthy();
+    expect(screen.getByText('This is the chip.')).toBeTruthy();
     expect(coach()!.textContent).toContain('STEP 1 / 6');
     expect(has('Run')).toBe(true);
     expect(has('Step')).toBe(false);
@@ -182,9 +182,9 @@ describe('guided first contract', () => {
     await waitFor(() => expect(document.activeElement).toBe(button(/^Next/)));
 
     click(/^Next/);
-    expect(screen.getByText('This bit locks the vault.')).toBeTruthy();
+    expect(screen.getByText('This is the lock bit.')).toBeTruthy();
     click(/^Next/);
-    expect(screen.getByText('This row is yours.')).toBeTruthy();
+    expect(screen.getByText('Pick the row next to it.')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(button(/Row 5, attacker/)));
 
     click(/Row 5, attacker/);
@@ -192,13 +192,13 @@ describe('guided first contract', () => {
     await waitFor(() => expect(document.activeElement).toBe(button('Run')));
 
     click('Run');
-    expect(screen.getByText('Watch the neighbor drain.')).toBeTruthy();
+    expect(screen.getByText('Watch the lock bit leak.')).toBeTruthy();
     await runFrames(10);
     expect(coach()!.textContent).toMatch(/Lock charge \d+%/);
-    expect(screen.queryByText('The bit flips.')).toBeNull();
+    expect(screen.queryByText('The lock bit flipped.')).toBeNull();
 
     await runFrames(40);
-    expect(screen.getByText('The bit flips.')).toBeTruthy();
+    expect(screen.getByText('The lock bit flipped.')).toBeTruthy();
     // The paperwork waits until the tutorial is finished.
     expect(document.querySelector('.result-sheet')).toBeNull();
     expect(progress()['first-hammer']).toMatchObject({ completed: true, stars: 3 });
@@ -230,7 +230,7 @@ describe('guided first contract', () => {
     click(/Row 5, attacker/);
     expect(screen.getByText('Press Run.')).toBeTruthy();
     click(/Step 1: row 5\. Remove\./);
-    expect(screen.getByText('This is memory.')).toBeTruthy();
+    expect(screen.getByText('This is the chip.')).toBeTruthy();
   });
 
   it('can be skipped with the button or with Escape', async () => {
@@ -256,9 +256,9 @@ describe('guided first contract', () => {
     render(<App />);
     const live = coach()!.querySelector('[role="status"]')!;
     expect(live.getAttribute('aria-live')).toBe('polite');
-    expect(live.textContent).toContain('This is memory.');
+    expect(live.textContent).toContain('This is the chip.');
     click(/^Next/);
-    expect(live.textContent).toContain('This bit locks the vault.');
+    expect(live.textContent).toContain('This is the lock bit.');
   });
 });
 
@@ -325,7 +325,7 @@ describe('contract 1 on the bench', () => {
     click(/Row 10, attacker/);
     click('Skip to end');
     await waitFor(() => expect(sheet()).not.toBeNull(), { timeout: 2000 });
-    expect(sheet()!.querySelector('[role="status"]')!.textContent).toBe('TARGET HELD');
+    expect(sheet()!.querySelector('[role="status"]')!.textContent).toBe('LOCK BIT HELD');
     expect(sheet()!.textContent).toContain('Row 10 is 4 rows away from the lock bit');
     expect(progress()['first-hammer'].failedRuns).toBe(1);
 

@@ -20,7 +20,7 @@ export function ManualHead({ chip }: { chip: ChipInfo }) {
 }
 
 interface SlipProps {
-  /** "Contract 01", "Design 02", "Sandbox". */
+  /** "Contract 01", "Contract 08", "Sandbox". */
   title: string;
   chip: ChipInfo;
   /** One line: what to do, and par. */

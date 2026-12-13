@@ -54,7 +54,7 @@ describe('attack stars', () => {
 
   it('marks down a win that wastes ticks and steps', () => {
     const first = byId('first-hammer');
-    // Row 10 does nothing for the lock bit: every fourth strike is wasted, and it only just beats the refresh.
+    // Row 10 does nothing for the lock bit: every fourth tick is wasted, and it only just beats the refresh.
     const wasteful = [5, 5, 5, 10];
     const ticks = ticksToFlip(first, wasteful);
     expect(ticks).not.toBeNull();

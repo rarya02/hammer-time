@@ -21,16 +21,16 @@ import { ShareButton } from './ShareButton';
 const SOUNDS: { name: SoundName; label: string; play: () => void }[] = [
   {
     name: 'hit',
-    label: 'Hammer strike, rising as the lock bit drains',
+    label: 'A row opening, rising as the lock bit leaks',
     play: () => [0, 0.25, 0.5, 0.75, 1].forEach((d, i) => window.setTimeout(() => sfx.hit(d), i * 140)),
   },
   { name: 'leak', label: 'Charge leaking out of the neighbors', play: () => sfx.leak() },
   { name: 'refresh', label: 'Refresh sweeping the chip', play: () => sfx.refresh() },
   { name: 'flip', label: 'The lock bit flipping', play: () => sfx.flip() },
-  { name: 'vault', label: 'The vault opening', play: () => sfx.vault() },
+  { name: 'vault', label: 'The lock bit flipping', play: () => sfx.vault() },
   { name: 'stamp', label: 'A stamp on the contract', play: () => sfx.stamp() },
   { name: 'star', label: 'Stars landing', play: () => [0, 1, 2].forEach((i) => window.setTimeout(() => sfx.star(i), i * 330)) },
-  { name: 'fail', label: 'The vault held', play: () => sfx.fail() },
+  { name: 'fail', label: 'The lock bit held', play: () => sfx.fail() },
   { name: 'seat', label: 'The chip dropping into its socket', play: () => sfx.seat() },
   { name: 'power', label: 'An instrument powering on', play: () => sfx.power(2) },
   { name: 'click', label: 'A key on the deck', play: () => sfx.click() },
@@ -48,13 +48,13 @@ const SOUNDS: { name: SoundName; label: string; play: () => void }[] = [
   { name: 'select', label: 'Title menu: choosing an item', play: () => sfx.select() },
   {
     name: 'attract',
-    label: 'The chip behind the title: strikes, then the flip',
+    label: 'The chip behind the title: hammering, then the flip',
     play: () => {
       Array.from({ length: 14 }, (_, i) => window.setTimeout(() => sfx.attractHit(i / 14), i * 72));
       window.setTimeout(() => sfx.attractFlip(), 14 * 72);
     },
   },
-  { name: 'fill', label: 'Intro: buckets filling', play: () => [0, 2, 3, 6].forEach((n, i) => window.setTimeout(() => sfx.fill(n), i * 300)) },
+  { name: 'fill', label: 'Intro: cells filling', play: () => [0, 2, 3, 6].forEach((n, i) => window.setTimeout(() => sfx.fill(n), i * 300)) },
 ];
 
 /** The layers of the title theme. They are heard with the music playing, not one shot at a time. */

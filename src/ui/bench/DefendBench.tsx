@@ -27,7 +27,7 @@ interface Props {
   level: DefendLevel;
   number: number;
   hasNext: boolean;
-  /** The last design: its Next closes Act 2. */
+  /** The last contract: its Next closes Act 2. */
   last?: boolean;
   onNext: () => void;
 }
@@ -40,7 +40,7 @@ type Result =
   | { kind: 'breach'; row: number; tick: number; internals: DefenseInternals | null }
   | { kind: 'seeds'; verdict: DefenseVerdict };
 
-/** A design job on the bench: a scripted attacker hammers the chip, and the player picks and tunes its defense. */
+/** An Act 2 contract on the bench: a scripted attacker hammers the chip, and the player picks and tunes its defense. */
 export function DefendBench({ level, number, hasNext, last = false, onNext }: Props) {
   const game = useGame();
   const progress = game.progress[level.id];
@@ -136,7 +136,7 @@ export function DefendBench({ level, number, hasNext, last = false, onNext }: Pr
   const mood: Mood = held ? 'win' : result.kind !== 'none' ? 'fail' : c.running && c.lockFraction() < 0.35 ? 'tense' : 'idle';
   const outcomeLines = held ? brief.win : result.kind !== 'none' ? brief.fail : [];
   const reaction = useMemo(() => [...hints.lines, ...outcomeLines], [hints.lines.join('|'), outcomeLines.join('|')]);
-  const label = `Design ${pad2(number)} / ${chip.code} ${chip.name}`;
+  const label = `Contract ${pad2(number)} / ${chip.code} ${chip.name}`;
   const delay = reduced ? 0 : 450;
   const plot = <TracePlot trace={c.trace} budget={level.tickBudget} refreshInterval={c.sim.config.refreshInterval} />;
 
@@ -175,7 +175,7 @@ export function DefendBench({ level, number, hasNext, last = false, onNext }: Pr
           <>
             {hasNext && (
               <button type="button" className="key primary" onClick={onNext}>
-                {last ? 'Close Act 2' : 'Next design'}
+                {last ? 'Close Act 2' : 'Next contract'}
               </button>
             )}
             <button type="button" className={`key ${hasNext ? '' : 'primary'}`} onClick={retry}>
@@ -232,7 +232,7 @@ export function DefendBench({ level, number, hasNext, last = false, onNext }: Pr
       levelId={level.id}
       slip={
         <ContractSlip
-          title={`Design ${pad2(number)}: ${level.title}`}
+          title={`Contract ${pad2(number)}: ${level.title}`}
           chip={chip}
           goal={
             <>
@@ -247,7 +247,7 @@ export function DefendBench({ level, number, hasNext, last = false, onNext }: Pr
     >
       <Announcer controller={c} />
       <h1 className="visually-hidden">
-        Design {number}: {level.title}
+        Contract {number}: {level.title}
       </h1>
       <Readout controller={c} />
 

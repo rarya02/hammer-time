@@ -272,7 +272,7 @@ describe('the intro', () => {
     click(/^Start contract 01/);
     await follow();
     expect(window.location.hash).toBe('#/attack/first-hammer');
-    expect(screen.getByText('This is memory.')).toBeTruthy();
+    expect(screen.getByText('This is the chip.')).toBeTruthy();
     expect(settings().introSeen).toBe(true);
   });
 
@@ -306,7 +306,7 @@ describe('the intro', () => {
     click(/^Skip intro/);
     await follow();
     expect(window.location.hash).toBe('#/attack/first-hammer');
-    expect(screen.getByText('This is memory.')).toBeTruthy();
+    expect(screen.getByText('This is the chip.')).toBeTruthy();
     expect(settings().introSeen).toBe(true);
 
     cleanup();

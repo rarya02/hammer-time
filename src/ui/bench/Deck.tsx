@@ -30,7 +30,7 @@ export function Deck({ controller: c, minimal = false }: Props) {
       <span className="screw tl" aria-hidden="true" />
       <span className="screw tr" aria-hidden="true" />
 
-      <section className="deck-pattern" aria-label="Access pattern">
+      <section className="deck-pattern" aria-label="Your pattern">
         <h3 className="engrave">{locked ? 'Attacker pattern (scripted)' : 'Your pattern'}</h3>
         <ol className="jacks chips">
           {c.pattern.map((row, i) => (
@@ -67,7 +67,7 @@ export function Deck({ controller: c, minimal = false }: Props) {
             </span>
           </li>
         </ol>
-        {c.pattern.length === 0 && !locked && <p className="deck-hint">Click an attacker row (marked +) to add it to the loop.</p>}
+        {c.pattern.length === 0 && !locked && <p className="deck-hint">Click a row marked + to add it to your pattern.</p>}
       </section>
 
       <div className="deck-keys">

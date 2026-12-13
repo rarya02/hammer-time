@@ -30,7 +30,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     id: 'single',
     name: 'Single-sided',
     description:
-      'Row 7 alone drains rows 6 and 8 by about 0.26 per refresh window. The weak cells below that give way; strong cells never do.',
+      'Hammering row 7 alone makes rows 6 and 8 leak about 0.26 of their charge per window. The weak cells flip; the strong ones never do.',
     pattern: [V - 1],
     config: {
       ...SANDBOX_START,
@@ -43,7 +43,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     id: 'double',
     name: 'Double-sided',
     description:
-      'Rows 7 and 9 squeeze row 8 from both sides, three times as hard. Every weak cell in row 8 flips. Try single-sided on this chip: nothing flips.',
+      'Rows 7 and 9 are opened in turn, so row 8 between them leaks three times as fast. Every weak cell in row 8 flips. Try single-sided on this chip: nothing flips.',
     pattern: [V - 1, V + 1],
     config: {
       ...SANDBOX_START,
@@ -56,7 +56,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     id: 'many',
     name: 'Many-sided',
     description:
-      'Five rows against a 4 entry TRR table. Every row is evicted before it reaches the threshold, so TRR never fires (watch its table) and rows 8, 10 and 12 flip. Raise the table to 5 entries and it holds.',
+      'Five rows against a 4 entry TRR table. Every row is pushed out before it reaches the threshold, so TRR never acts (watch its table) and rows 8, 10 and 12 flip. Raise the table to 5 entries and it holds.',
     pattern: [V - 1, V + 1, V - 5, V + 5, V + 3],
     config: {
       ...SANDBOX_START,
@@ -69,7 +69,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     id: 'half-double',
     name: 'Half-Double',
     description:
-      'Hammer rows 6 and 10, two away from row 8. TRR catches them and refreshes rows 7 and 9, and those refreshes hammer row 8. Switch to No defense: nothing flips.',
+      'Hammer rows 6 and 10, two away from row 8. TRR catches them and refreshes rows 7 and 9. Each refresh opens its row, so row 8 leaks and flips. Switch to No defense: nothing flips.',
     pattern: [V - 2, V + 2],
     config: {
       ...SANDBOX_START,

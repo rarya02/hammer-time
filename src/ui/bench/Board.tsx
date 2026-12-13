@@ -147,7 +147,7 @@ export function Board({ controller: c, chip, boot, rows = [], onRowPick, scripte
             {target && <Probe controller={c} down={on(BOOT_DONE) && !live} tag={probe ? 'Probe' : 'Lock bit'} />}
           </div>
           <p className="etch foot" aria-hidden="true">
-            <span>Vault grade / lid removed for audit</span>
+            <span>Vault grade / lid removed for testing</span>
           </p>
         </div>
       </div>

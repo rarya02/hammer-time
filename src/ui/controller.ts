@@ -305,7 +305,7 @@ export class GameController {
       const hitTarget = target && e.row === target.row && e.col === target.col;
       if ((hitTarget && this.opts.stopAtTarget !== false) || this.opts.stopOnAnyFlip) {
         this.finish('breached');
-        this.announcement = `${hitTarget ? 'Target bit' : 'Bit'} at row ${e.row}, column ${e.col} flipped on tick ${e.tick}.`;
+        this.announcement = `${hitTarget ? 'Lock bit' : 'Bit'} at row ${e.row}, column ${e.col} flipped on tick ${e.tick}.`;
         return;
       }
       this.announcement = `Bit flipped at row ${e.row}, column ${e.col} on tick ${e.tick}.`;

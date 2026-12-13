@@ -1,9 +1,17 @@
 /**
- * The chip audit: all fiction lives here. The vendor, the chips and the
- * handler are invented. The bug and the defenses are real.
+ * All fiction lives here. The vendor, the lab, the chips and the handler are
+ * invented. The bug and the defenses are real.
+ *
+ * The setup: Corvane makes memory chips and says they cannot be hammered.
+ * The player works at an independent test lab whose customers pay to find
+ * out whether that is true (Act 1). Corvane only becomes the customer after
+ * The Wall, when it hires the lab to defend its next chip (Act 2).
  */
 
 export const VENDOR = { mark: 'Corvane', full: 'Corvane Memory Systems' } as const;
+
+/** The player's employer. Invented, like the vendor. */
+export const LAB = { mark: 'Streak Plate', full: 'Streak Plate Labs' } as const;
 
 /** The handler is a callsign, not a person. */
 export const HANDLER = 'PARITY';
@@ -48,16 +56,16 @@ export const BRIEFS: Record<string, Brief> = {
   'first-hammer': {
     pre: [
       'Contract one. Corvane calls the TALC "vault grade".',
-      'The lock bit lives in row 6. You are not cleared to touch row 6.',
-      'You are cleared to touch the row next to it. Repeatedly.',
+      'The lock bit is in row 6. You are not cleared to open row 6.',
+      'You are cleared to open the row next to it. Repeatedly.',
     ],
-    win: ['Vault open. You never touched it. Legal loves that.'],
-    fail: ['Nothing flipped. The vault is in row 6. You were not close.'],
+    win: ['Flipped. You never opened its row. Legal loves that.'],
+    fail: ['Nothing flipped. The lock bit is in row 6. You were not close.'],
   },
   sandwich: {
     pre: [
-      'Contract two. GYPSUM. Same vault, thicker door.',
-      'One row will not drain it before the refresh tops it back up.',
+      'Contract two. GYPSUM. Still "vault grade". Thicker door.',
+      'Hammer one row and the refresh gets there first.',
       'It has two neighbors. I am just saying.',
     ],
     win: ['Both sides, half the time. Write that down.'],
@@ -73,7 +81,7 @@ export const BRIEFS: Record<string, Brief> = {
   },
   'lucky-streak': {
     pre: [
-      'FLUORITE flips a coin every time you touch a row. Heads, it cleans up after you.',
+      'FLUORITE flips a coin every time you open a row. Heads, it cleans up after you.',
       'Coins have bad days. Be there for one.',
     ],
     win: ['Eight percent. Somebody did that math on a napkin.'],
@@ -90,11 +98,11 @@ export const BRIEFS: Record<string, Brief> = {
   },
   'half-double': {
     pre: [
-      'They locked the rows next to the vault. Sensible.',
-      'The chip has a bodyguard that still gets to touch them.',
+      'They locked the rows next to the lock bit. Sensible.',
+      'The chip has a bodyguard that still gets to open them.',
       'Get its attention.',
     ],
-    win: ['The defense did the hammering for you. Send them an invoice.'],
+    win: ['The defense did the hammering for you. The customer still gets the invoice.'],
     fail: ['Wrong rows, or the right rows with too much company.'],
   },
   'the-wall': {
@@ -105,18 +113,18 @@ export const BRIEFS: Record<string, Brief> = {
     ],
     win: [
       'Nobody gets through that one. I checked the math. Twice.',
-      'Corvane called. They want whoever broke the other six.',
+      'Corvane called. They want to hire whoever broke the other six.',
     ],
     fail: ['Told you. Have a look at why.'],
   },
   'hold-the-line': {
     pre: [
-      'New contract. Same bench, other chair.',
+      'New customer: Corvane. Same bench, other chair.',
       'Somebody is hammering rows 5 and 7. Stop every flip.',
       'Each refresh you order costs speed. Corvane counts those.',
     ],
     win: ['Held, and cheap. They might even say thank you.'],
-    fail: ['That flip was the vault. Corvane noticed.'],
+    fail: ['That flip was the lock bit. Corvane noticed.'],
   },
   'flood-warning': {
     pre: [
@@ -129,8 +137,8 @@ export const BRIEFS: Record<string, Brief> = {
   'blast-radius': {
     pre: [
       'Rev C. On this one, rows two away leak as well.',
-      'The attacker stays one row back from the vault.',
-      'Guarding the door will not be enough.',
+      'The attacker stays one row back from the lock bit.',
+      'Guarding its neighbors will not be enough.',
     ],
     win: ['Wide enough to matter, cheap enough to ship.'],
     fail: ['You guarded the wrong rows.'],
@@ -157,12 +165,12 @@ export function mapLine(next: { kind: 'attack' | 'defend'; name: string } | null
 /** PARITY's closing message at the end of each act. */
 export const ACT_END: Record<1 | 2, string[]> = {
   1: [
-    'Six chips open, one that would not. That is a better record than Corvane deserves.',
+    'Six chips broken, one that held. That is a better record than Corvane deserves.',
     'They read your report. Then they read it again.',
-    'Now they want you to build the next one. Same bench. Other chair.',
+    'Now Corvane is the customer. They want the next chip to hold. Same bench. Other chair.',
   ],
   2: [
-    'Three designs, and the vault stayed shut every time.',
+    'Three contracts, and the lock bit held every time.',
     'Corvane is calling it ADAMANT. I am calling it done.',
     'The bench is yours. Break whatever you like. Nobody is paying for it now.',
   ],
@@ -181,10 +189,10 @@ export const SANDBOX_BRIEF = ['Test socket. Nothing here counts.', 'Change anyth
 export const NUDGES: Record<string, string> = {
   'first-hammer': 'The lock bit is in row 6. Look at what is right next to row 6.',
   sandwich: 'One neighbor is not enough before the refresh. Row 6 has two.',
-  'faster-refresh': 'You have 32 ticks a window. A strike that is not next to row 6 is wasted.',
+  'faster-refresh': 'You have 32 ticks a window. Opening a row that is not next to row 6 wastes one.',
   'lucky-streak': 'You cannot stop the coin. Use the tightest pattern you know and let it run.',
   'table-flood': 'Watch the table. Your two rows sit in it until they reach 8.',
-  'half-double': 'You cannot reach row 5 or row 7. Something else on this chip can.',
+  'half-double': 'You cannot open row 5 or row 7. Something else on this chip can.',
   'the-wall': 'Try your best trick from each earlier contract and watch the counters.',
   'hold-the-line': 'Start with something that watches rows. Then make it cheaper.',
   'flood-warning': "Count the rows in the attacker's loop. Compare that with your table.",
@@ -200,14 +208,19 @@ export interface TutorialStepText {
   action: TutorialAction;
 }
 
-/** The first contract, one instruction at a time. */
+/**
+ * The first contract, one instruction at a time. It teaches the controls.
+ * The intro has already said what the bug is, so nothing here explains it
+ * again, but every step still names what it points at, for a player who
+ * skipped the intro.
+ */
 export const TUTORIAL_STEPS: TutorialStepText[] = [
-  { title: 'This is memory.', body: '512 cells. Each one holds a single bit as a tiny charge.', action: 'next' },
-  { title: 'This bit locks the vault.', body: 'Flip it and the vault opens. Its whole row is off limits.', action: 'next' },
-  { title: 'This row is yours.', body: 'Pick row 05 to add it to your pattern.', action: 'add-row' },
-  { title: 'Press Run.', body: 'Your pattern loops: row 05, again and again.', action: 'run' },
-  { title: 'Watch the neighbor drain.', body: 'Every hit on row 05 leaks charge out of row 06.', action: 'watch' },
-  { title: 'The bit flips.', body: 'You never touched row 06. Vault open.', action: 'finish' },
+  { title: 'This is the chip.', body: 'Every square is a cell. A full cell is a 1.', action: 'next' },
+  { title: 'This is the lock bit.', body: 'Flip it to close the contract. You may not open its row, row 06.', action: 'next' },
+  { title: 'Pick the row next to it.', body: 'Select row 05 to add it to your pattern.', action: 'add-row' },
+  { title: 'Press Run.', body: 'The bench opens your pattern in a loop: row 05, again and again.', action: 'run' },
+  { title: 'Watch the lock bit leak.', body: 'Each time row 05 is opened, row 06 leaks a little.', action: 'watch' },
+  { title: 'The lock bit flipped.', body: 'You never opened row 06. Contract closed.', action: 'finish' },
 ];
 
 /** The row the tutorial hands to the player. */

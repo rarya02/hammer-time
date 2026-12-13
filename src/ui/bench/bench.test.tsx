@@ -106,7 +106,7 @@ describe('campaign map', () => {
   it('opens Act 2 once The Wall is conceded', () => {
     const all = cleared(...ATTACK_LEVELS.slice(0, 6).map((l) => l.id));
     open('#/bench', { ...all, 'the-wall': { completed: true, conceded: true } });
-    expect(screen.getByRole('link', { name: /Design 01: Hold the Line\. Open/ })).not.toBeNull();
+    expect(screen.getByRole('link', { name: /Contract 08: Hold the Line\. Open/ })).not.toBeNull();
     expect(screen.getByText('Unbroken. Conceded.')).toBeTruthy();
   });
 
@@ -115,7 +115,7 @@ describe('campaign map', () => {
     expect(screen.queryByRole('link', { name: /Contract 07/ })).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: /Unlock everything/ }));
     expect(screen.getByRole('link', { name: /Contract 07/ })).not.toBeNull();
-    expect(screen.getByRole('link', { name: /Design 03/ })).not.toBeNull();
+    expect(screen.getByRole('link', { name: /Contract 10/ })).not.toBeNull();
     expect(screen.getByRole('link', { name: /Sandbox/ })).not.toBeNull();
     expect(saved('settings').unlockAll).toBe(true);
   });
@@ -198,7 +198,7 @@ describe('hints', () => {
     click('Hint');
     expect(tape()).toContain('One neighbor is not enough');
     click('Plainer hint');
-    expect(tape()).toContain('Hammer both neighbors of the victim row');
+    expect(tape()).toContain("Hammer both neighbors of the lock bit's row");
     expect(has('Plainer hint')).toBe(false);
 
     click(/Row 5, attacker/);
@@ -223,7 +223,7 @@ describe('failing on a defended chip', () => {
     click(/Row 5, attacker/);
     click(/Row 7, attacker/);
     click('Skip to end');
-    expect(screen.getByText('TARGET HELD')).toBeTruthy();
+    expect(screen.getByText('LOCK BIT HELD')).toBeTruthy();
     const s = sheet()!;
     expect(s.textContent).toMatch(/TRR counted row 0[57] for the eighth time/);
     // The run ended on a refresh, which emptied the live table.
@@ -371,7 +371,7 @@ describe('end of an act', () => {
 
   it('closes Act 1 with PARITY, the stars, what opened and a share button', () => {
     open('#/act/1', act1());
-    expect(screen.getByRole('heading', { name: 'Act 1: the audit', level: 1 })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Act 1: the tests', level: 1 })).toBeTruthy();
     expect(document.querySelector('.report-parity')!.textContent).toContain('Same bench. Other chair.');
     expect(document.querySelector('.report-total')!.textContent).toMatch(/18 of 18\s+stars in Act 1/);
     expect(document.querySelector('.report-unlocked')!.textContent).toContain('Act 2');
@@ -381,7 +381,7 @@ describe('end of an act', () => {
 
   it('closes Act 2 after the last design', () => {
     open('#/act/2', { ...act1(), ...cleared(...DEFEND_LEVELS.map((l) => l.id)) });
-    expect(screen.getByRole('heading', { name: 'Act 2: the redesign', level: 1 })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Act 2: the defense', level: 1 })).toBeTruthy();
     expect(document.querySelector('.report-total')!.textContent).toMatch(/9 of 9\s+stars in Act 2\. 27 of 27/);
   });
 

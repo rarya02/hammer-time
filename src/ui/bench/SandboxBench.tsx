@@ -118,18 +118,18 @@ export function SandboxBench() {
           </div>
           <label className="check">
             <input type="checkbox" checked={config.refreshDisturbs} onChange={(e) => set('refreshDisturbs', e.target.checked)} />
-            Defensive refreshes disturb neighbors
+            A defense's refresh makes the neighbors leak
           </label>
         </fieldset>
         <fieldset className="params" disabled={c.running}>
-          <legend>Disturbance</legend>
+          <legend>Leak per opening</legend>
           <Slider id="sb-d1" label="d1 (adjacent)" min={0.001} max={0.03} step={0.001} value={config.disturbance.d1} format={(v) => v.toFixed(3)} onChange={(v) => setD('d1', v)} />
           <Slider id="sb-d2" label="d2 (two away)" min={0} max={0.01} step={0.0005} value={config.disturbance.d2} format={(v) => v.toFixed(4)} onChange={(v) => setD('d2', v)} />
           <Slider id="sb-boost" label="Double-sided boost" min={1} max={6} step={0.5} value={config.disturbance.doubleSidedBoost} format={(v) => `${v}x`} onChange={(v) => setD('doubleSidedBoost', v)} />
           <Slider id="sb-pw" label="Pair window (ticks)" min={0} max={32} step={1} value={config.disturbance.pairWindow} onChange={(v) => setD('pairWindow', v)} />
         </fieldset>
         <fieldset className="params" disabled={c.running}>
-          <legend>Cell thresholds</legend>
+          <legend>Where cells flip</legend>
           <Slider id="sb-tmin" label="Normal min" min={0.05} max={1} step={0.05} value={config.thresholds.min} format={(v) => v.toFixed(2)} onChange={(v) => setT('min', Math.min(v, config.thresholds.max))} />
           <Slider id="sb-tmax" label="Normal max" min={0.05} max={1} step={0.05} value={config.thresholds.max} format={(v) => v.toFixed(2)} onChange={(v) => setT('max', Math.max(v, config.thresholds.min))} />
           <Slider id="sb-wf" label="Weak cell share" min={0} max={0.2} step={0.01} value={config.thresholds.weakFraction} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setT('weakFraction', v)} />

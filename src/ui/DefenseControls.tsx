@@ -12,7 +12,7 @@ export const DEFAULT_SPECS: Record<DefenseId, DefenseSpec> = {
 const BLURBS: Record<DefenseId, string> = {
   none: 'Rely on the regular refresh only.',
   refreshRate: 'Refresh every row more often. Simple, costly.',
-  para: 'On each activation, refresh its neighbors with probability p.',
+  para: 'Each time a row is opened, refresh its neighbors with probability p.',
   trr: 'Small table of the busiest rows. Refresh their neighbors at a threshold.',
   graphene: 'Misra-Gries counters with a spillover. Sized right, it cannot be flooded.',
 };

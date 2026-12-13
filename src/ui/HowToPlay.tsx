@@ -49,13 +49,13 @@ export function HowToPlay({ onClose, onTutorial }: Props) {
         <li>
           <Pict rows={['ddddd', 'aaaaa', 'ddddd']} />
           <p>
-            <strong>Press Run.</strong> Each hit drains the rows next to it.
+            <strong>Press Run.</strong> Each time a row is opened, the rows next to it leak.
           </p>
         </li>
         <li>
           <Pict rows={['ttttt', 'aaaaa', 'ddfdd']} />
           <p>
-            <strong>Flip the lock bit</strong> before the refresh tops it back up.
+            <strong>Flip the lock bit</strong> before the next refresh fills it back up.
           </p>
         </li>
       </ol>

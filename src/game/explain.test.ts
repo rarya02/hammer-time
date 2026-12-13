@@ -20,12 +20,12 @@ function playAndExplain(id: string, pattern: number[]): { text: string; flipped:
   return { text: explainHeld(level, c.pattern, c.trace, c.save), flipped: c.outcome === 'breached', c };
 }
 
-describe('why the vault held', () => {
+describe('why the lock bit held', () => {
   it('says so when no row in the pattern is next to the lock bit', () => {
     const { text, flipped } = playAndExplain('first-hammer', [10]);
     expect(flipped).toBe(false);
     expect(text).toContain('Row 10 is 4 rows away from the lock bit');
-    expect(text).toContain('row 06 never lost any charge');
+    expect(text).toContain('row 06 never leaked');
   });
 
   it('names the low point and the regular refresh that undid it', () => {

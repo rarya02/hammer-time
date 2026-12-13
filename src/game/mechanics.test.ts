@@ -42,6 +42,6 @@ describe('mechanics', () => {
 
   it('knows where each one turns up', () => {
     expect(mechanicSource(MECHANICS.find((m) => m.id === 'trr')!)).toEqual({ number: 5, act: 1 });
-    expect(mechanicSource(MECHANICS.find((m) => m.id === 'radius')!)).toEqual({ number: 3, act: 2 });
+    expect(mechanicSource(MECHANICS.find((m) => m.id === 'radius')!)).toEqual({ number: 10, act: 2 });
   });
 });

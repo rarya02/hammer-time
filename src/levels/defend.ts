@@ -5,7 +5,7 @@ export const DEFEND_LEVELS: DefendLevel[] = [
     kind: 'defend',
     id: 'hold-the-line',
     title: 'Hold the Line',
-    briefing: 'A double-sided attacker is hammering row 6. Stop every flip, as cheaply as you can.',
+    briefing: 'A double-sided attacker is hammering the rows on both sides of row 6. Stop every flip, as cheaply as you can.',
     hint: 'A counter table that watches the two busiest rows is far cheaper than refreshing everything more often.',
     debrief:
       'Against a plain double-sided attacker, a small TRR table is enough and costs much less than faster refresh or high probability PARA. The catch is that attackers do not stay plain.',
@@ -32,7 +32,7 @@ export const DEFEND_LEVELS: DefendLevel[] = [
     briefing: 'This attacker cycles through decoy rows to overflow your tables.',
     hint: 'Count the distinct rows in the attack. A table smaller than that gets flooded. Graphene sizes itself to the window instead.',
     debrief:
-      'Many-sided patterns defeat any tracker with fewer entries than the attacker has rows. Graphene avoids guessing by sizing its counters to the maximum activations per window, so no pattern can flood it.',
+      'Many-sided patterns defeat any tracker with fewer entries than the attacker has rows. Graphene avoids guessing by sizing its counters to the most rows that can be opened in one window, so no pattern can flood it.',
     sim: { seed: 822, refreshInterval: 64, overrides: [{ row: 6, col: 22, threshold: 0.25 }] },
     target: { row: 6, col: 22 },
     attackPattern: [5, 7, 11, 13, 2],
@@ -55,7 +55,7 @@ export const DEFEND_LEVELS: DefendLevel[] = [
     briefing: 'On this chip, rows two away also leak. The attacker hammers rows 4 and 8.',
     hint: 'Refreshing only the immediate neighbors helps the attacker here. Widen the radius.',
     debrief:
-      'When distance-2 disturbance matters, a defense that refreshes only adjacent rows misses the victim and its refreshes add even more disturbance. Graphene with a radius of 2 refreshes the real victim directly.',
+      'When rows two away leak as well, a defense that refreshes only the rows next to the attacker misses the row that is flipping, and each of its refreshes makes that row leak more. Graphene with a radius of 2 refreshes that row directly.',
     sim: {
       seed: 833,
       refreshInterval: 64,

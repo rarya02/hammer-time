@@ -9,10 +9,10 @@ export const ATTACK_LEVELS: AttackLevel[] = [
     kind: 'attack',
     id: 'first-hammer',
     title: 'First Hammer',
-    briefing: 'Hammer the row next to the target until its weak bit flips.',
-    hint: 'Click row 5 to add it to your pattern, then press Run. Every activation leaks a little charge from the rows beside it.',
+    briefing: 'Hammer the row next to the lock bit until it flips.',
+    hint: 'Click row 5 to add it to your pattern, then press Run. Each time row 5 is opened, the rows next to it leak a little.',
     debrief:
-      'You never touched row 6, yet you changed it. Each activation of row 5 drained charge from its neighbors, and the weakest cell crossed its threshold before the next refresh. That is single-sided Rowhammer.',
+      'You never opened row 6, yet you changed it. Each time row 5 was opened, the rows next to it leaked a little, and the lock bit flipped before the next refresh. That is single-sided Rowhammer.',
     sim: { seed: 101, refreshInterval: 64, overrides: [{ row: 6, col: 13, threshold: 0.18 }] },
     defense: { id: 'none' },
     attackerRows: [5, 10],
@@ -26,10 +26,10 @@ export const ATTACK_LEVELS: AttackLevel[] = [
     kind: 'attack',
     id: 'sandwich',
     title: 'Sandwich',
-    briefing: 'This bit is tougher. One row alone cannot drain it before refresh.',
-    hint: 'Hammer both neighbors of the victim row, alternating between them.',
+    briefing: 'This lock bit is tougher. One row alone cannot flip it before the refresh.',
+    hint: "Hammer both neighbors of the lock bit's row, alternating between them.",
     debrief:
-      'Hammering the rows on both sides of a victim is far more effective than one side. Real attacks use this double-sided pattern because it flips bits with far fewer activations.',
+      'Hammering the rows on both sides of a row makes it leak far faster than hammering one side. Real attacks use this double-sided pattern because it flips bits with far less hammering.',
     sim: { seed: 202, refreshInterval: 64, overrides: [{ row: 6, col: 20, threshold: 0.45 }] },
     defense: { id: 'none' },
     attackerRows: [5, 7, 11],
@@ -43,10 +43,10 @@ export const ATTACK_LEVELS: AttackLevel[] = [
     kind: 'attack',
     id: 'faster-refresh',
     title: 'Faster Refresh',
-    briefing: 'The memory controller now refreshes twice as often. Your budget is cut in half.',
-    hint: 'Every wasted activation counts. Use the tightest double-sided loop you can.',
+    briefing: 'The chip now refreshes twice as often. Your window is cut in half.',
+    hint: 'Every wasted tick counts. Use the tightest double-sided loop you can.',
     debrief:
-      'Doubling the refresh rate halves the attacker budget per window, but it costs every program a large, constant overhead. A tight enough pattern still wins, which is why refresh rate alone was never a complete fix.',
+      'Doubling the refresh rate halves what an attacker can do in one window, but it costs every program a large, constant overhead. A tight enough pattern still wins, which is why refresh rate alone was never a complete fix.',
     sim: { seed: 303, refreshInterval: 64, overrides: [{ row: 6, col: 9, threshold: 0.36 }] },
     defense: { id: 'refreshRate', multiplier: 2 },
     attackerRows: [3, 5, 7, 12],
@@ -60,7 +60,7 @@ export const ATTACK_LEVELS: AttackLevel[] = [
     kind: 'attack',
     id: 'lucky-streak',
     title: 'Lucky Streak',
-    briefing: 'PARA refreshes the neighbors of each activated row by chance. Outlast it.',
+    briefing: 'PARA refreshes the neighbors of each opened row by chance. Outlast it.',
     hint: 'You cannot dodge a coin flip. Use the most efficient pattern and give it time to land a streak without refreshes.',
     debrief:
       'PARA is stateless and cheap, and decoys do not fool it. But with a low probability, a long enough run of unlucky coin flips lets the attacker through. Secure PARA needs p tuned to the weakest cell in the chip, which costs overhead.',
@@ -78,9 +78,9 @@ export const ATTACK_LEVELS: AttackLevel[] = [
     id: 'table-flood',
     title: 'Table Flood',
     briefing: 'TRR tracks the two busiest rows and refreshes their neighbors. Overflow its table.',
-    hint: 'The table holds 2 rows. Add a third row to the loop so every entry gets evicted before reaching the threshold.',
+    hint: 'The table holds 2 rows. Add a third row to the loop so every entry gets pushed out before reaching the threshold.',
     debrief:
-      'TRR only has a few counters. Cycling through more rows than it can track keeps evicting your real aggressors before they reach the threshold. TRRespass (2020) used many-sided patterns like this to beat TRR in shipping DDR4.',
+      'TRR only has a few counters. Cycling through more rows than it can track keeps pushing your real rows out before they reach the threshold. TRRespass (2020) used many-sided patterns like this to beat TRR in shipping DDR4.',
     sim: { seed: 505, refreshInterval: 64, overrides: [{ row: 6, col: 24, threshold: 0.3 }] },
     defense: { id: 'trr', tableSize: 2, threshold: 8 },
     attackerRows: [5, 7, 11, 13],
@@ -94,10 +94,10 @@ export const ATTACK_LEVELS: AttackLevel[] = [
     kind: 'attack',
     id: 'half-double',
     title: 'Half-Double',
-    briefing: 'The rows next to the target are locked. Hammer from two rows away.',
-    hint: 'This time you want TRR to notice you. Its refreshes of the middle rows are activations too.',
+    briefing: 'The rows next to the lock bit are locked. Hammer from two rows away.',
+    hint: 'This time you want TRR to notice you. When it refreshes the middle rows, it opens them.',
     debrief:
-      'TRR caught your far rows and refreshed their neighbors, the rows next to the target. Each of those refreshes is an activation, so the defense itself hammered the victim. Half-Double (2021) showed this on real chips.',
+      'TRR caught your far rows and refreshed their neighbors, the rows next to the lock bit. Each of those refreshes opens a row, so the defense itself did the hammering. Half-Double (2021) showed this on real chips.',
     sim: {
       seed: 606,
       refreshInterval: 64,
@@ -119,7 +119,7 @@ export const ATTACK_LEVELS: AttackLevel[] = [
     briefing: 'Graphene counts every row with a guarantee. Try anything you like.',
     hint: 'There is no winning pattern. Run one honest attempt, then read why it holds.',
     debrief:
-      'Graphene uses the Misra-Gries algorithm, which provably catches any row activated at least T times in a window when it has enough counters. Decoys cannot flood it, and its blast radius covers rows two away, so neither TRRespass nor Half-Double tricks work.',
+      'Graphene uses the Misra-Gries algorithm, which provably catches any row opened at least T times in a window when it has enough counters. Decoys cannot flood it, and it refreshes rows two away, so neither the TRRespass nor the Half-Double trick works.',
     sim: {
       seed: 707,
       refreshInterval: 64,
@@ -143,7 +143,7 @@ export const ATTACK_LEVELS: AttackLevel[] = [
     concede: {
       afterFailedRuns: 1,
       explanation:
-        'With 8 counters for 64 activations per window and a threshold of 8, the spillover count can never reach 8, so every row that could reach 8 activations is tracked and its neighbors two deep get refreshed. Counting refresh side effects and the distance-2 effect, no cell can lose more than about 0.42 charge between restorations, and the weakest cell needs 0.45. Real Graphene sizes its table the same way.',
+        'With 8 counters for 64 ticks per window and a threshold of 8, the spillover count can never reach 8, so every row that could be opened 8 times is tracked and its neighbors two deep get refreshed. Counting the rows its own refreshes open and the leak two rows away, no cell can leak more than about 0.42 of its charge between refreshes, and the weakest cell flips at 0.45. Real Graphene sizes its table the same way.',
     },
   },
 ];

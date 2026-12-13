@@ -1,3 +1,4 @@
+import { HANDLER, LAB, VENDOR } from '../game/story';
 import { ATTACK_LEVELS } from '../levels';
 import { grapheneGuarantee, resolveConfig } from '../sim';
 
@@ -29,7 +30,12 @@ export function HowReal() {
       <h1 className="manual-title">How real is this?</h1>
       <p className="lede">
         Hammer Time is a teaching simulation, not an exploit. It runs no code against your memory. The mechanisms are
-        real; the numbers and the defenses are simplified so a puzzle fits on one screen.
+        real; the numbers and the defenses are simplified so a puzzle fits on one screen. {VENDOR.full}, {LAB.full} and {HANDLER} are
+        invented.
+      </p>
+      <p>
+        One note on words. The game says a row is <em>opened</em>. The research calls that a row activation, and it happens whenever
+        any cell in the row is read or written.
       </p>
 
       <h3>Is the bug real?</h3>
@@ -61,13 +67,13 @@ export function HowReal() {
       <h3>What is scaled down</h3>
       <ul>
         <li>
-          <strong>Activation counts.</strong> Here a weak cell flips after a few dozen activations. Real attacks need
-          tens of thousands of activations or more within one refresh window, and the threshold varies by chip
-          generation and vendor.
+          <strong>How much hammering it takes.</strong> Here a weak cell flips after the row next to it has been opened a few dozen
+          times. Real attacks have to open a row tens of thousands of times or more within one refresh window, and the number varies
+          by chip generation and vendor.
         </li>
         <li>
-          <strong>Time.</strong> One tick is one row activation. Real DRAM refreshes every row within 64 ms (32 ms on
-          some newer parts), and an activation takes tens of nanoseconds.
+          <strong>Time.</strong> One tick is one opened row. Real DRAM refreshes every row within 64 ms (32 ms on
+          some newer parts), and opening a row takes tens of nanoseconds.
         </li>
         <li>
           <strong>Geometry.</strong> Rows here are numbered in physical order. Real chips remap rows internally, so
@@ -77,11 +83,15 @@ export function HowReal() {
 
       <h3>What is simplified</h3>
       <ul>
-        <li>Every activation is a row activation (closed page). Real controllers may keep a row open, so attackers must force row buffer misses.</li>
-        <li>Disturbance does not depend on the data stored in neighboring rows. In real chips it does.</li>
-        <li>Every cell in a victim row loses the same charge per hit; only the per cell threshold varies.</li>
+        <li>Every tick opens its row afresh. Real controllers may leave a row open between reads, so attackers have to force it shut and open again.</li>
+        <li>How much a row leaks does not depend on the data stored in the rows next to it. In real chips it does.</li>
+        <li>Every cell in a row leaks the same amount each time a row next to it is opened; only the level at which each cell flips varies.</li>
         <li>
-          The double-sided boost is a fixed multiplier when both neighbors were activated within a short window. Real
+          Cells here leak only when a row next to them is opened. Real cells also leak slowly on their own, which is why the refresh
+          exists at all. The intro shows that part.
+        </li>
+        <li>
+          The double-sided boost is a fixed multiplier when both neighbors were opened within a short time of each other. Real
           double-sided hammering is stronger for physical reasons this model does not try to capture.
         </li>
         <li>
@@ -93,11 +103,11 @@ export function HowReal() {
         </li>
         <li>
           <strong>Graphene</strong> is reduced to its core: Misra-Gries counters that reset each refresh window, and a
-          configurable blast radius.
+          configurable refresh radius.
         </li>
         <li>ECC, memory isolation and other system level defenses are not modeled.</li>
         <li>
-          The intro says a full bucket is a 1. Real chips also have cells wired the other way round, where a charged cell stores a 0, so
+          The intro says a full cell is a 1. Real chips also have cells wired the other way round, where a charged cell stores a 0, so
           real flips go in both directions.
         </li>
       </ul>
@@ -107,29 +117,29 @@ export function HowReal() {
           <h3>Why The Wall cannot be beaten</h3>
           <p>
             The Wall uses Graphene with {w.g.counters} counters, threshold T = {w.g.threshold}, radius {w.g.radius}, and a
-            window of W = {w.cfg.refreshInterval} activations. The guarantee rests on four assumptions, all checked by
+            window of W = {w.cfg.refreshInterval} ticks. The guarantee rests on four assumptions, all checked by
             the test suite:
           </p>
           <ol>
             <li>
               <strong>Enough counters:</strong> counters + 1 &gt; W / T ({w.g.counters} + 1 &gt; {w.cfg.refreshInterval} /{' '}
-              {w.g.threshold}). The spillover count then stays below T, so no row can reach T activations untracked.
+              {w.g.threshold}). The spillover count then stays below T, so no row can be opened T times untracked.
             </li>
             <li>
-              <strong>Radius covers the blast:</strong> the distance-2 effect is on, so the radius must be at least 2.
-              Every row that can disturb a victim also refreshes it when caught.
+              <strong>Radius covers the leak:</strong> rows two away leak on this chip, so the radius must be at least 2.
+              Every row that can make another row leak gets that row refreshed when it is caught.
             </li>
             <li>
               <strong>Aligned reset:</strong> counters reset in the same tick as the regular refresh.
             </li>
             <li>
-              <strong>Refresh side effects counted:</strong> Graphene's own refreshes are activations that disturb their
-              neighbors (the Half-Double effect). The bound includes them and the distance-2 effect.
+              <strong>Refresh side effects counted:</strong> Graphene's own refreshes open rows, and the rows next to those
+              leak (the Half-Double effect). The bound includes that and the leak two rows away.
             </li>
           </ol>
           <p>
-            Under these assumptions, no cell can lose more than{' '}
-            <strong>{w.bound.maxLoss.toFixed(3)}</strong> charge between restorations, and the weakest cell needs{' '}
+            Under these assumptions, no cell can leak more than{' '}
+            <strong>{w.bound.maxLoss.toFixed(3)}</strong> of its charge between refreshes, and the weakest cell flips at{' '}
             <strong>{w.weakest.toFixed(2)}</strong>. Tests also run thousands of patterns and confirm no observed loss
             exceeds the bound. Break an assumption in the sandbox (fewer counters, radius 1 on a leaky chip) and the
             guarantee goes away.

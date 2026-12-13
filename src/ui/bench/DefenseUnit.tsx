@@ -48,7 +48,7 @@ export function DefenseTable({ info }: { info: DefenseInternals }) {
       return (
         <>
           <p className="dnote">
-            Coin on every strike. Under {info.p} it refreshes both neighbors. Heads so far: <b>{info.hits}</b>.
+            A coin each time a row is opened. Under {info.p} it refreshes both neighbors. Heads so far: <b>{info.hits}</b>.
           </p>
           {recent.length > 0 && (
             <table className="dtable">

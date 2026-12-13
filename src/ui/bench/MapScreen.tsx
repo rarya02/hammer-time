@@ -1,6 +1,6 @@
 import { ACHIEVEMENTS } from '../../game/achievements';
 import { shareText, starTotals } from '../../game/share';
-import { CHIPS, HANDLER, VENDOR, mapLine } from '../../game/story';
+import { CHIPS, HANDLER, LAB, VENDOR, mapLine } from '../../game/story';
 import { ATTACK_LEVELS, DEFEND_LEVELS, type Level } from '../../levels';
 import { pct } from '../format';
 import { useGame } from '../game';
@@ -44,7 +44,8 @@ function MapChip({ level, index }: { level: Level; index: number }) {
   const attack = level.kind === 'attack';
   const open = isUnlocked(level.id, progress, settings.unlockAll);
   const done = !!p?.completed;
-  const title = `${attack ? 'Contract' : 'Design'} ${pad2(index + 1)}`;
+  // Contracts are numbered straight through both acts.
+  const title = `Contract ${pad2((attack ? 0 : ATTACK_LEVELS.length) + index + 1)}`;
   const prev = ALL[ALL.findIndex((l) => l.id === level.id) - 1];
 
   let status;
@@ -119,7 +120,7 @@ export function MapScreen() {
         </a>
         <div className="paper slip">
           <p className="slip-title">
-            <b>The bench</b> {VENDOR.full} / audit
+            <b>The bench</b> {LAB.full} / contracts
           </p>
           <p className="slip-goal">
             {total} of {max} stars. Chips are sealed until the one before is closed.
@@ -145,7 +146,7 @@ export function MapScreen() {
 
         <section className="map-act" aria-labelledby="act1">
           <h2 id="act1" className="map-act-title">
-            <span className="dymo red">Act 1</span> Red team audit. Break them.
+            <span className="dymo red">Act 1</span> {VENDOR.mark} says its chips cannot be hammered. Find out.
             {act1Done && (
               <a className="map-report" href="#/act/1">
                 Read the report
@@ -161,7 +162,7 @@ export function MapScreen() {
 
         <section className={`map-act ${act2 ? '' : 'sealed'}`} aria-labelledby="act2">
           <h2 id="act2" className="map-act-title">
-            <span className="dymo red">Act 2</span> {act2 ? 'Other chair. Design the next chip.' : 'Sealed until The Wall is settled.'}
+            <span className="dymo red">Act 2</span> {act2 ? `${VENDOR.mark} is the customer now. Defend its next chip.` : 'Sealed until The Wall is settled.'}
             {act2Done && (
               <a className="map-report" href="#/act/2">
                 Read the report
@@ -212,7 +213,7 @@ export function MapScreen() {
             )}
           </div>
           <div className="map-settings">
-            <ShareButton text={shareText(progress, 'Hammer Time, audit in progress')} className="key small" />
+            <ShareButton text={shareText(progress, 'Hammer Time, in progress')} className="key small" />
           </div>
           <div className="map-settings">
             <SoundSettings />

@@ -58,7 +58,7 @@ describe('leaving and re-entering a level', () => {
 
     await waitFor(() => expect(tick()).toMatch(/^0\//));
     expect(chips()).toBe(0);
-    expect(screen.getByText(/Click an attacker row/)).toBeTruthy();
+    expect(screen.getByText(/Click a row marked \+/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Run' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -67,14 +67,14 @@ describe('leaving and re-entering a level', () => {
     render(<App />);
     click(/Row 5, attacker/);
     click('Skip to end');
-    expect(screen.getByText('TARGET HELD')).toBeTruthy();
+    expect(screen.getByText('LOCK BIT HELD')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Concede' })).toBeTruthy();
 
     await go('#/');
     await go('#/attack/the-wall');
 
     await waitFor(() => expect(tick()).toMatch(/^0\//));
-    expect(screen.queryByText('TARGET HELD')).toBeNull();
+    expect(screen.queryByText('LOCK BIT HELD')).toBeNull();
     expect(chips()).toBe(0);
     // The failed run count is progress, stored on purpose.
     const saved = JSON.parse(localStorage.getItem('hammer-time:progress:v1')!);

@@ -207,7 +207,7 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
         key="held"
         tone="bad"
         stamp="HELD"
-        status="TARGET HELD"
+        status="LOCK BIT HELD"
         label={label}
         chip={chip}
         delay={result.delay}
@@ -278,10 +278,10 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
   }
 
   const goal = !par
-    ? 'Flip the lock bit, if you can. Do not touch its row.'
+    ? 'Flip the lock bit, if you can. Do not open its row.'
     : luckDecidesTicks(level)
-      ? `Flip the lock bit. Do not touch its row. Par: a pattern of ${par.length} that does not need luck.`
-      : `Flip the lock bit. Do not touch its row. Par: ${par.ticks} ticks, ${par.length === 1 ? '1 row' : `${par.length} rows`}.`;
+      ? `Flip the lock bit. Do not open its row. Par: a pattern of ${par.length} that does not need luck.`
+      : `Flip the lock bit. Do not open its row. Par: ${par.ticks} ticks, ${par.length === 1 ? '1 row' : `${par.length} rows`}.`;
 
   return (
     <BenchFrame
