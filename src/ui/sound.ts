@@ -309,6 +309,8 @@ function tone(
   osc.type = type;
   osc.frequency.setValueAtTime(f0, t);
   osc.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+  // Silent until the envelope starts. At the default of 1 the first sample of a delayed sound can get through as a pop.
+  g.gain.value = 0;
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -339,6 +341,7 @@ function hiss(
   biq.frequency.setValueAtTime(f0, t);
   biq.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
   const g = o.ac.createGain();
+  g.gain.value = 0;
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.004);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);

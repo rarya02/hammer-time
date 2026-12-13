@@ -153,6 +153,8 @@ export class MusicPlayer {
         const release = 2.6;
         const level = 0.04 * e.gain;
         const g = ac.createGain();
+        // Silent until its envelope starts. At the default of 1 the first sample can get through as a pop.
+        g.gain.value = 0;
         g.gain.setValueAtTime(0, t);
         g.gain.linearRampToValueAtTime(level, t + attack);
         g.gain.setValueAtTime(level, t + e.dur);
@@ -181,6 +183,8 @@ export class MusicPlayer {
         // A struck glass tone: a sine with a little triangle and an octave on top, dying away.
         const level = 0.1 * e.gain;
         const g = ac.createGain();
+        // Silent until its envelope starts. At the default of 1 the first sample can get through as a pop.
+        g.gain.value = 0;
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(level, t + 0.014);
         g.gain.exponentialRampToValueAtTime(0.0001, t + e.dur);
@@ -211,6 +215,8 @@ export class MusicPlayer {
         o.frequency.setValueAtTime(f * 1.5, t);
         o.frequency.exponentialRampToValueAtTime(f * 0.7, t + 0.11);
         const g = ac.createGain();
+        // Silent until its envelope starts. At the default of 1 the first sample can get through as a pop.
+        g.gain.value = 0;
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(level, t + 0.006);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
@@ -238,6 +244,8 @@ export class MusicPlayer {
     bp.frequency.setValueAtTime(f0, t);
     bp.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     const g = ac.createGain();
+    // Silent until its envelope starts. At the default of 1 the first sample can get through as a pop.
+    g.gain.value = 0;
     g.gain.setValueAtTime(0.0001, t);
     if (swell) {
       g.gain.exponentialRampToValueAtTime(level, t + dur * 0.85);
