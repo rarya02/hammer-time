@@ -34,6 +34,13 @@ export function FieldManual() {
         <p className="manual-count">
           {count} of {MECHANICS.length} sections filed. The rest turn up on the bench.
         </p>
+        <p className="manual-intro">
+          <span className="sec">4.0</span> New to all this?{' '}
+          <a href="#/intro" data-intro-link>
+            What is Rowhammer?
+          </a>{' '}
+          The bug in five pictures, about 30 seconds.
+        </p>
         <ol className="manual-list">
           {MECHANICS.map((m, i) => {
             const src = mechanicSource(m);

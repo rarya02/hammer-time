@@ -32,6 +32,32 @@ export function HowReal() {
         real; the numbers and the defenses are simplified so a puzzle fits on one screen.
       </p>
 
+      <h3>Is the bug real?</h3>
+      <p>
+        Yes. The intro says one flipped bit in the right place can turn &quot;guest&quot; into &quot;admin&quot;, that the flips were shown on
+        ordinary computers in 2014, and that chip makers are still fighting them. Each part has a source:
+      </p>
+      <ul>
+        <li>
+          <strong>2014, measured.</strong> Kim and others flipped bits in 110 of the 129 ordinary memory modules they tested, and did it on
+          Intel and AMD machines with a normal program that only reads memory (Kim et al., ISCA 2014, below).
+        </li>
+        <li>
+          <strong>2015, exploited.</strong> Researchers at Google Project Zero flipped bits in the tables that say which memory a program
+          may touch, and an unprivileged Linux program ended up with control of the whole machine (M. Seaborn and T. Dullien,{' '}
+          <em>Exploiting the DRAM rowhammer bug to gain kernel privileges</em>, Project Zero, March 2015). That is the &quot;guest&quot; to
+          &quot;admin&quot; step. The real bit sits in a page table, not next to a word.
+        </li>
+        <li>
+          <strong>2020, the fix bypassed.</strong> Chip makers answered with TRR. TRRespass showed that many-sided patterns get past it on
+          DDR4 (Frigo et al., below).
+        </li>
+        <li>
+          <strong>2025, still flipping.</strong> Phoenix, from ETH Zurich and Google, flipped bits on all 15 DDR5 modules it tested from one
+          major vendor (<em>Phoenix: Rowhammer Attacks on DDR5 with Self-Correcting Synchronization</em>, 2025).
+        </li>
+      </ul>
+
       <h3>What is scaled down</h3>
       <ul>
         <li>
@@ -70,6 +96,10 @@ export function HowReal() {
           configurable blast radius.
         </li>
         <li>ECC, memory isolation and other system level defenses are not modeled.</li>
+        <li>
+          The intro says a full bucket is a 1. Real chips also have cells wired the other way round, where a charged cell stores a 0, so
+          real flips go in both directions.
+        </li>
       </ul>
 
       {w && (
