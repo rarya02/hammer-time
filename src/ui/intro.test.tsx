@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { INTRO_BEATS, INTRO_HANDLER } from '../game/intro';
+import { INTRO_BEATS, INTRO_CHAPTERS, INTRO_HANDLER, INTRO_SIGN_OFF, RACE } from '../game/intro';
+import { ATTACK_LEVELS } from '../levels';
 import { App } from './App';
 import * as sound from './sound';
 
@@ -16,6 +17,7 @@ vi.mock('./sound', async (original) => {
 });
 
 let reducedMotion = false;
+let coarse = false;
 let clock = 0;
 
 beforeAll(() => {
@@ -25,7 +27,7 @@ beforeAll(() => {
     disconnect() {}
   };
   window.matchMedia = ((q: string) => ({
-    matches: reducedMotion && q.includes('prefers-reduced-motion'),
+    matches: (reducedMotion && q.includes('prefers-reduced-motion')) || (coarse && q.includes('pointer: coarse')),
     media: q,
     addEventListener() {},
     removeEventListener() {},
@@ -38,6 +40,7 @@ beforeEach(() => {
   localStorage.clear();
   window.location.hash = '';
   reducedMotion = false;
+  coarse = false;
   vi.mocked(sound.unlockAudio).mockClear();
   vi.mocked(sound.setMusic).mockClear();
   vi.mocked(sound.setMusicVolume).mockClear();
@@ -48,6 +51,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -70,7 +74,16 @@ const save = (key: 'settings' | 'progress', value: unknown) => localStorage.setI
 const title = () => document.querySelector('.title2')!;
 const lastMusic = () => vi.mocked(sound.setMusic).mock.calls.at(-1)?.[0];
 const CLEARED = { 'first-hammer': { completed: true, stars: 3 } };
-const beatText = (i: number) => INTRO_BEATS[i].text;
+const BUG = INTRO_CHAPTERS[0].beats;
+const JOB = INTRO_CHAPTERS[1].beats;
+/** Where the beat the player does sits in chapter 1. */
+const HAMMER = BUG.findIndex((b) => b.interactive);
+const line = () => document.querySelector('.intro-line')?.textContent ?? null;
+const card = () => document.querySelector('.intro-card');
+const where = () => document.querySelector('.intro-where')!.textContent;
+const dots = () => document.querySelectorAll('.pips.now i.on').length;
+const race = () => document.querySelector('.intro-prompt')?.getAttribute('data-race') ?? null;
+const prompt = () => document.querySelector('.intro-prompt')?.textContent ?? '';
 
 describe('power-on gate', () => {
   it('starts dark, with one thing to press and no sound', () => {
@@ -246,27 +259,77 @@ describe('the intro', () => {
     click(/^Play/);
     await follow();
   }
+  /** Open the intro with the sound off, so there is no power-on gate in the way. */
+  function open(hash = '#/intro', saved: Record<string, unknown> = {}) {
+    save('settings', { muted: true, ...saved });
+    window.location.hash = hash;
+    render(<App />);
+  }
+  /** Open the intro on the beat the player does. From there the clock only moves when the test moves it. */
+  function openAtTheRace() {
+    open();
+    for (let i = 0; i < HAMMER; i++) click(/^Next/);
+    expect(line()).toBe(BUG[HAMMER - 1].text);
+    vi.mocked(performance.now).mockImplementation(() => clock);
+    clock += 5000;
+    click(/^Next/);
+    expect(line()).toBe(BUG[HAMMER].text);
+  }
+  const space = (after = 100) => {
+    clock += after;
+    fireEvent.keyDown(window, { key: ' ' });
+  };
+  const tap = (after = 100) => {
+    clock += after;
+    const canvas = document.querySelector('.intro-stage canvas')!;
+    fireEvent.pointerDown(canvas);
+    fireEvent.click(canvas);
+  };
 
-  it('plays after the first press of Play, five beats, and hands over to PARITY and the tutorial', async () => {
+  it('plays after the first press of Play: a title card, the bug in seven beats, a title card, the job in four, then the tutorial', async () => {
     await playFromTitle();
     expect(window.location.hash).toBe('#/intro');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What is Rowhammer?');
-    expect(screen.getByText(beatText(0))).toBeTruthy();
-    // Every beat has a picture, and words for anyone who cannot see it.
-    expect(document.querySelector('.intro-stage canvas')!.getAttribute('aria-hidden')).toBe('true');
-    expect(document.querySelector('.intro-words')!.textContent).toContain(INTRO_BEATS[0].picture);
+    expect(card()!.textContent).toContain('Chapter 1');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('The bug');
+    expect(card()!.textContent).toContain(INTRO_CHAPTERS[0].lead);
+    expect(where()).toBe('Chapter 1');
+    expect(document.querySelectorAll('.pips')).toHaveLength(2);
+    expect(dots()).toBe(0);
 
-    for (let i = 1; i <= 3; i++) {
+    for (let i = 0; i < BUG.length; i++) {
       click(/^Next/);
-      expect(screen.getByText(beatText(i))).toBeTruthy();
-      expect(screen.queryByText(beatText(i - 1))).toBeNull();
-      expect(document.querySelector('.intro-count')!.textContent).toContain(`${i + 1} / 5`);
+      expect(card()).toBeNull();
+      expect(line()).toBe(BUG[i].text);
+      expect(where()).toBe(`${i + 1} / 7`);
+      expect(dots()).toBe(i + 1);
+      // Every beat has a picture, and words for anyone who cannot see it.
+      expect(document.querySelector('.intro-stage canvas')!.getAttribute('aria-hidden')).toBe('true');
+      expect(document.querySelector('.intro-words')!.textContent).toContain(BUG[i].picture);
+      // The bug is told by nobody in particular.
+      expect(document.querySelector('.intercom')).toBeNull();
     }
-    // The narrator has not mentioned the handler. Only the last beat is PARITY's.
-    expect(document.querySelector('.intercom')).toBeNull();
+    expect(document.querySelector('.intro-top .dymo')!.textContent).toBe('Chapter 1: The bug');
+
+    click(/^Next/);
+    expect(card()!.textContent).toContain('Chapter 2');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('The job');
+    expect(where()).toBe('Chapter 2');
+    // Chapter 1 stays filled in behind it.
+    expect(document.querySelectorAll('.pips')[0].querySelectorAll('i.on')).toHaveLength(7);
+    expect(document.querySelector('.pips.now b')!.textContent).toBe('2');
+
+    for (let i = 0; i < JOB.length - 1; i++) {
+      click(/^Next/);
+      expect(line()).toBe(JOB[i].text);
+      expect(where()).toBe(`${i + 1} / 4`);
+      expect(document.querySelector('.intercom')).toBeNull();
+    }
+    // Only the last beat is the handler's.
     click(/^Next/);
     const handler = screen.getByRole('region', { name: 'Handler PARITY' });
-    for (const line of INTRO_HANDLER) expect(handler.textContent).toContain(line);
+    for (const said of [...INTRO_HANDLER, INTRO_SIGN_OFF.first]) expect(handler.textContent).toContain(said);
+    expect(where()).toBe('4 / 4');
     expect(has(/^Next/)).toBe(false);
 
     click(/^Start contract 01/);
@@ -274,6 +337,21 @@ describe('the intro', () => {
     expect(window.location.hash).toBe('#/attack/first-hammer');
     expect(screen.getByText('This is the chip.')).toBeTruthy();
     expect(settings().introSeen).toBe(true);
+  });
+
+  it('holds a title card for a moment and then moves on by itself, and only a title card', () => {
+    open();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    cleanup();
+    render(<App />);
+    expect(card()).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(card()).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(card()).toBeNull();
+    expect(line()).toBe(BUG[0].text);
+    act(() => void vi.advanceTimersByTime(20_000));
+    expect(line()).toBe(BUG[0].text);
   });
 
   it('plays once: the next press of Play goes straight to the tutorial', async () => {
@@ -296,11 +374,12 @@ describe('the intro', () => {
     expect(window.location.hash).toBe('#/attack/first-hammer');
   });
 
-  it('can be skipped from any beat, with the button or with Escape', async () => {
+  it('can be skipped at any point, with the button or with Escape', async () => {
     await playFromTitle();
-    for (let i = 0; i < INTRO_BEATS.length; i++) {
-      expect(has(/^Skip intro/), `beat ${i + 1}`).toBe(true);
-      if (i < INTRO_BEATS.length - 1) click(/^Next/);
+    const steps = 2 + INTRO_BEATS.length;
+    for (let i = 0; i < steps; i++) {
+      expect(has(/^Skip intro/), `step ${i + 1}`).toBe(true);
+      if (i < steps - 1) click(/^Next/);
     }
     click('Back');
     click(/^Skip intro/);
@@ -309,52 +388,159 @@ describe('the intro', () => {
     expect(screen.getByText('This is the chip.')).toBeTruthy();
     expect(settings().introSeen).toBe(true);
 
-    cleanup();
-    localStorage.clear();
-    window.location.hash = '#/intro';
-    render(<App />);
-    fireEvent.keyDown(window, { key: 'Escape' });
-    await follow();
-    expect(window.location.hash).toBe('#/attack/first-hammer');
-    expect(settings().introSeen).toBe(true);
-    // Skipping the intro is not skipping the tutorial.
-    expect(document.querySelector('.coach')).not.toBeNull();
+    // From the first title card, and from the middle of the hammering.
+    for (const presses of [0, HAMMER + 1]) {
+      cleanup();
+      localStorage.clear();
+      window.location.hash = '#/intro';
+      render(<App />);
+      for (let i = 0; i < presses; i++) click(/^Next/);
+      if (presses) fireEvent.keyDown(window, { key: ' ' });
+      fireEvent.keyDown(window, { key: 'Escape' });
+      await follow();
+      expect(window.location.hash).toBe('#/attack/first-hammer');
+      expect(settings().introSeen).toBe(true);
+      // Skipping the intro is not skipping the tutorial.
+      expect(document.querySelector('.coach')).not.toBeNull();
+    }
   });
 
-  it('advances with Enter, Space, a click or a tap on the page, and steps back', async () => {
+  it('advances with Enter, Space, a click or a tap on the page, and steps back over a title card', async () => {
     await playFromTitle();
     fireEvent.keyDown(window, { key: 'Enter' });
-    expect(screen.getByText(beatText(1))).toBeTruthy();
-    fireEvent.keyDown(window, { key: ' ' });
-    expect(screen.getByText(beatText(2))).toBeTruthy();
-    fireEvent.click(document.querySelector('.intro-stage canvas')!);
-    expect(screen.getByText(beatText(3))).toBeTruthy();
-    click('Back');
-    expect(screen.getByText(beatText(2))).toBeTruthy();
+    expect(line()).toBe(BUG[0].text);
+    // There is nothing behind the first beat but its title card.
+    expect((button('Back') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
-    expect(screen.getByText(beatText(1))).toBeTruthy();
+    expect(line()).toBe(BUG[0].text);
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(line()).toBe(BUG[1].text);
+    fireEvent.click(document.querySelector('.intro-stage canvas')!);
+    expect(line()).toBe(BUG[2].text);
+    click('Back');
+    expect(line()).toBe(BUG[1].text);
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(line()).toBe(BUG[0].text);
     fireEvent.keyDown(window, { key: 'ArrowRight' });
-    expect(screen.getByText(beatText(2))).toBeTruthy();
+    expect(line()).toBe(BUG[1].text);
+
+    // Back from the first beat of chapter 2 is the last beat of chapter 1, not the card between them.
+    for (let i = 1; i < BUG.length; i++) click(/^Next/);
+    expect(card()).not.toBeNull();
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(line()).toBe(JOB[0].text);
+    click('Back');
+    expect(line()).toBe(BUG[BUG.length - 1].text);
   });
 
   it('does not run away under a held key or a double press', async () => {
     await playFromTitle();
     for (let i = 0; i < 6; i++) fireEvent.keyDown(window, { key: 'Enter', repeat: true });
-    expect(screen.getByText(beatText(0))).toBeTruthy();
+    expect(card()).not.toBeNull();
     // Two presses in the same instant are one.
     vi.mocked(performance.now).mockImplementation(() => clock);
     fireEvent.keyDown(window, { key: 'Enter' });
     fireEvent.keyDown(window, { key: 'Enter' });
     click(/^Next/);
-    expect(screen.getByText(beatText(1))).toBeTruthy();
+    expect(line()).toBe(BUG[0].text);
     // Enter on the focused Next button is the button's own press, not a second one from the page.
     clock += 5000;
     button(/^Next/).focus();
     fireEvent.keyDown(button(/^Next/), { key: 'Enter' });
-    expect(screen.getByText(beatText(1))).toBeTruthy();
+    expect(line()).toBe(BUG[0].text);
   });
 
-  it('never plays unasked for a player with saved progress, who can still replay it from the title', async () => {
+  describe('the beat the player does', () => {
+    it('is a race against the refresh: lost when slow, won when fast', async () => {
+      openAtTheRace();
+      expect(race()).toBe('ready');
+      expect(prompt()).toContain('Press Space fast to open row 02');
+      // A held key is one press. It does not hammer.
+      for (let i = 0; i < 20; i++) fireEvent.keyDown(window, { key: ' ', repeat: true });
+      expect(race()).toBe('ready');
+
+      // Three unhurried presses, and then nothing.
+      for (let i = 0; i < 3; i++) space(400);
+      expect(race()).toBe('hammering');
+      expect(prompt()).toContain('before the refresh');
+      // The refresh comes round by itself and fills the cell back up.
+      clock += RACE.window * 1000;
+      await waitFor(() => expect(race()).toBe('beaten'));
+      expect(prompt()).toContain('The refresh got there first');
+      expect(line()).toBe(BUG[HAMMER].text);
+
+      // Fast enough this time. Space, Enter, a click and a tap all open the row.
+      const need = RACE.need - RACE.ease;
+      for (let i = 0; i < need - 1; i++) {
+        if (i % 3 === 0) space();
+        else if (i % 3 === 1) tap();
+        else {
+          clock += 100;
+          fireEvent.keyDown(window, { key: 'Enter' });
+        }
+      }
+      expect(race()).toBe('hammering');
+      space();
+      expect(race()).toBe('flipped');
+      expect(prompt()).toBe('Flipped. A 1 became a 0, and you never touched that cell.');
+
+      // The presses right behind the one that flipped it do not skip what it caused.
+      space();
+      tap();
+      expect(line()).toBe(BUG[HAMMER].text);
+      expect(race()).toBe('flipped');
+      // After a moment, the same press moves on.
+      space(1500);
+      expect(line()).toBe(BUG[HAMMER + 1].text);
+      expect(race()).toBeNull();
+    });
+
+    it('is won in one window by a player who is fast from the start', () => {
+      openAtTheRace();
+      for (let i = 0; i < RACE.need - 1; i++) space(150);
+      expect(race()).toBe('hammering');
+      space(150);
+      expect(race()).toBe('flipped');
+    });
+
+    it('gets easier each time the refresh wins, down to a press a second', () => {
+      openAtTheRace();
+      let presses = 0;
+      // One press a second is too slow at first, and is enough in the end.
+      while (race() !== 'flipped' && presses < 60) {
+        space(1000);
+        presses++;
+      }
+      expect(race()).toBe('flipped');
+      expect(presses).toBeGreaterThan(RACE.window * 3);
+      expect(presses).toBeLessThan(40);
+    });
+
+    it('never traps anyone: Next and the right arrow move on without it, and coming back starts it again', () => {
+      openAtTheRace();
+      space();
+      space();
+      clock += 1000;
+      click(/^Next/);
+      expect(line()).toBe(BUG[HAMMER + 1].text);
+      clock += 1000;
+      click('Back');
+      expect(race()).toBe('ready');
+      clock += 1000;
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(line()).toBe(BUG[HAMMER + 1].text);
+    });
+
+    it('asks for taps on a phone, and counts every one', () => {
+      coarse = true;
+      openAtTheRace();
+      expect(prompt()).toContain('Tap fast to open row 02');
+      for (let i = 0; i < RACE.need; i++) tap();
+      expect(race()).toBe('flipped');
+    });
+  });
+
+  it('never plays unasked for a player with saved progress, who can still replay chapter 1 from the title', async () => {
     save('progress', CLEARED);
     render(<App />);
     fireEvent.keyDown(window, { key: 'x' });
@@ -366,15 +552,66 @@ describe('the intro', () => {
     await go('#/');
     click(/^What is Rowhammer\?/);
     await follow();
-    expect(window.location.hash).toBe('#/intro');
-    expect(screen.getByText(beatText(0))).toBeTruthy();
-    for (let i = 0; i < 4; i++) click(/^Next/);
+    expect(window.location.hash).toBe('#/intro/bug');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What is Rowhammer?');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('The bug');
+    // Chapter 1 only.
+    expect(document.querySelectorAll('.pips')).toHaveLength(1);
+    for (let i = 0; i < BUG.length; i++) click(/^Next/);
+    expect(line()).toBe(BUG[BUG.length - 1].text);
     // A replay ends where it began, not in a tutorial this player finished long ago.
+    expect(has(/^Next/)).toBe(false);
     expect(has(/^Start contract 01/)).toBe(false);
     click(/^Done/);
     await follow();
     expect(window.location.hash).toBe('#/');
     expect(has(/^Play/)).toBe(true);
+  });
+
+  it('replays chapter 2 from the title as "The story so far", with the handler signing off for where the player is', async () => {
+    save('progress', CLEARED);
+    render(<App />);
+    fireEvent.keyDown(window, { key: 'x' });
+    click(/^The story so far/);
+    await follow();
+    expect(window.location.hash).toBe('#/intro/job');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('The story so far');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('The job');
+    expect(document.querySelectorAll('.pips')).toHaveLength(1);
+    for (let i = 0; i < JOB.length; i++) {
+      click(/^Next/);
+      if (i < JOB.length - 1) expect(line()).toBe(JOB[i].text);
+    }
+    const handler = screen.getByRole('region', { name: 'Handler PARITY' });
+    expect(handler.textContent).toContain(INTRO_HANDLER[0]);
+    expect(handler.textContent).toContain(INTRO_SIGN_OFF.replay);
+    expect(handler.textContent).not.toContain(INTRO_SIGN_OFF.first);
+    click(/^Done/);
+    await follow();
+    expect(window.location.hash).toBe('#/');
+
+    // Once The Wall is settled, the story has moved on, and the replay says so.
+    cleanup();
+    save('progress', Object.fromEntries(ATTACK_LEVELS.map((l) => [l.id, { completed: true, stars: 1 }])));
+    open('#/intro/job');
+    for (let i = 0; i < JOB.length; i++) click(/^Next/);
+    expect(screen.getByRole('region', { name: 'Handler PARITY' }).textContent).toContain(INTRO_SIGN_OFF.afterTheWall);
+  });
+
+  it('does not count a replayed chapter as the intro: a new player who looks first still gets all of it', async () => {
+    render(<App />);
+    fireEvent.keyDown(window, { key: 'x' });
+    click(/^What is Rowhammer\?/);
+    await follow();
+    expect(window.location.hash).toBe('#/intro/bug');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await follow();
+    expect(window.location.hash).toBe('#/');
+    expect(settings().introSeen).toBeUndefined();
+    click(/^Play/);
+    await follow();
+    expect(window.location.hash).toBe('#/intro');
+    expect(document.querySelectorAll('.pips')).toHaveLength(2);
   });
 
   it('ends a replay where it began even for a player still in the tutorial', async () => {
@@ -383,11 +620,12 @@ describe('the intro', () => {
     await follow();
     expect(window.location.hash).toBe('#/attack/first-hammer');
     await go('#/');
-    click(/^What is Rowhammer\?/);
+    click(/^The story so far/);
     await follow();
-    expect(window.location.hash).toBe('#/intro');
-    for (let i = 0; i < 4; i++) click(/^Next/);
+    expect(window.location.hash).toBe('#/intro/job');
+    for (let i = 0; i < JOB.length; i++) click(/^Next/);
     expect(has(/^Start contract 01/)).toBe(false);
+    expect(has(/^Done/)).toBe(true);
     fireEvent.keyDown(window, { key: 'Escape' });
     await follow();
     expect(window.location.hash).toBe('#/');
@@ -402,38 +640,71 @@ describe('the intro', () => {
     expect(window.location.hash).toBe('#/bench');
   });
 
-  it('can be replayed from the Field Manual, and comes back to it', async () => {
-    save('settings', { muted: true, tutorialDone: true });
+  it('has both chapters in the Field Manual, and comes back to it', async () => {
     save('progress', CLEARED);
-    window.location.hash = '#/manual';
-    render(<App />);
-    const link = screen.getByRole('link', { name: 'What is Rowhammer?' });
-    expect(link.getAttribute('href')).toBe('#/intro');
-    await go('#/intro');
-    expect(screen.getByText(beatText(0))).toBeTruthy();
-    click(/^Skip intro/);
-    await follow();
-    expect(window.location.hash).toBe('#/manual');
-    expect(screen.getByRole('link', { name: 'What is Rowhammer?' })).toBeTruthy();
+    open('#/manual', { tutorialDone: true });
+    expect(screen.getByRole('link', { name: 'What is Rowhammer?' }).getAttribute('href')).toBe('#/intro/bug');
+    expect(screen.getByRole('link', { name: 'The story so far' }).getAttribute('href')).toBe('#/intro/job');
+    for (const [hash, heading] of [
+      ['#/intro/bug', 'The bug'],
+      ['#/intro/job', 'The job'],
+    ]) {
+      await go(hash);
+      expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(heading);
+      click(/^Skip intro/);
+      await follow();
+      expect(window.location.hash).toBe('#/manual');
+      expect(screen.getByRole('link', { name: 'The story so far' })).toBeTruthy();
+    }
 
-    // The manual opened over a level has the same link.
+    // The manual opened over a contract has the same links.
     await go('#/attack/sandwich');
     click('Manual');
-    expect(document.querySelector('dialog.manual-dialog a[data-intro-link]')!.getAttribute('href')).toBe('#/intro');
+    const links = [...document.querySelectorAll('dialog.manual-dialog a[data-intro-link]')].map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['#/intro/bug', '#/intro/job']);
   });
 
-  it('shows the same words over stills when motion is reduced', async () => {
-    reducedMotion = true;
-    save('settings', { muted: true });
-    window.location.hash = '#/intro';
-    render(<App />);
-    for (let i = 0; i < 4; i++) {
-      expect(screen.getByText(beatText(i))).toBeTruthy();
-      expect(document.querySelector('.intro-stage canvas')).not.toBeNull();
+  describe('with motion reduced', () => {
+    it('shows the same words over stills, and a title card waits to be dismissed', () => {
+      reducedMotion = true;
+      open();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      cleanup();
+      render(<App />);
+      act(() => void vi.advanceTimersByTime(20_000));
+      expect(card()!.textContent).toContain('The bug');
+      vi.useRealTimers();
+
+      for (const beat of BUG) {
+        click(/^Next/);
+        expect(line()).toBe(beat.text);
+        expect(document.querySelector('.intro-stage canvas')).not.toBeNull();
+      }
       click(/^Next/);
-    }
-    const handler = screen.getByRole('region', { name: 'Handler PARITY' });
-    for (const line of INTRO_HANDLER) expect(handler.textContent).toContain(line);
+      expect(card()!.textContent).toContain('The job');
+      for (const beat of JOB.slice(0, -1)) {
+        click(/^Next/);
+        expect(line()).toBe(beat.text);
+      }
+      click(/^Next/);
+      const handler = screen.getByRole('region', { name: 'Handler PARITY' });
+      for (const said of INTRO_HANDLER) expect(handler.textContent).toContain(said);
+    });
+
+    it('still lets the player hammer, with a key or a tap', async () => {
+      reducedMotion = true;
+      openAtTheRace();
+      expect(race()).toBe('ready');
+      space(300);
+      tap(300);
+      expect(race()).toBe('hammering');
+      clock += RACE.window * 1000;
+      await waitFor(() => expect(race()).toBe('beaten'));
+      for (let i = 0; i < RACE.need - RACE.ease; i++) (i % 2 ? tap : space)();
+      expect(race()).toBe('flipped');
+      space(1500);
+      expect(line()).toBe(BUG[HAMMER + 1].text);
+    });
   });
 });
 

@@ -13,6 +13,7 @@ import { PaperPage } from './bench/PaperPage';
 import { SandboxBench } from './bench/SandboxBench';
 import { GameContext, type Game } from './game';
 import { HowReal } from './HowReal';
+import type { IntroPart } from '../game/intro';
 import { Intro } from './intro/Intro';
 import { loadProgress, recordResult, saveProgress, type LevelProgress, type Progress } from './progress';
 import { introPending, loadSettings, saveSettings, tutorialPending, type Settings } from './settings';
@@ -28,7 +29,7 @@ type Route =
   | { kind: 'manual' }
   | { kind: 'act'; act: 1 | 2 }
   | { kind: 'mixer' }
-  | { kind: 'intro' }
+  | { kind: 'intro'; part: IntroPart }
   | { kind: 'how-real' };
 
 /**
@@ -67,13 +68,13 @@ function parseHash(hash: string): Route {
   if (section === 'manual') return { kind: 'manual' };
   if (section === 'act' && (id === '1' || id === '2')) return { kind: 'act', act: id === '1' ? 1 : 2 };
   if (section === 'mixer') return { kind: 'mixer' };
-  if (section === 'intro') return { kind: 'intro' };
+  if (section === 'intro') return { kind: 'intro', part: id === 'bug' || id === 'job' ? id : 'all' };
   if (section === 'how-real') return { kind: 'how-real' };
   return { kind: 'title' };
 }
 
 function sameRoute(a: Route, b: Route): boolean {
-  const key = (r: Route) => ('index' in r ? r.index : 'act' in r ? r.act : -1);
+  const key = (r: Route) => ('index' in r ? r.index : 'act' in r ? r.act : 'part' in r ? r.part : -1);
   return a.kind === b.kind && key(a) === key(b);
 }
 
@@ -130,7 +131,7 @@ export function App() {
       manual: 'Field Manual | Hammer Time',
       act: route.kind === 'act' ? `Act ${route.act} report | Hammer Time` : '',
       mixer: 'Mixer | Hammer Time',
-      intro: 'What is Rowhammer? | Hammer Time',
+      intro: route.kind === 'intro' && route.part === 'job' ? 'The story so far | Hammer Time' : 'What is Rowhammer? | Hammer Time',
       'how-real': 'How real is this? | Hammer Time',
     };
     document.title = titles[route.kind];
@@ -248,11 +249,13 @@ export function App() {
   // where it began. Decided when the intro opens, so that marking it seen cannot change its ending.
   const handsOver = useRef<boolean | null>(null);
   if (route.kind !== 'intro' || handsOver.current === null) handsOver.current = introPending(settings, hasCleared);
-  const introHandsOver = handsOver.current;
+  // Only the whole intro counts as seen, and only the whole intro leads into the first contract.
+  const introPart: IntroPart = route.kind === 'intro' ? route.part : 'all';
+  const introHandsOver = handsOver.current && introPart === 'all';
   const leaveIntro = useCallback(() => {
-    change({ introSeen: true });
+    if (introPart === 'all') change({ introSeen: true });
     replaceHash(introHandsOver ? `#/attack/${FIRST}` : introFrom.current);
-  }, [change, introHandsOver]);
+  }, [change, introHandsOver, introPart]);
   const game = useMemo<Game>(
     () => ({ progress, settings, tutorialOnOffer, change, toggleSound, go, record, failed, learn, award }),
     [progress, settings, tutorialOnOffer, change, toggleSound, go, record, failed, learn, award],
@@ -304,7 +307,7 @@ export function App() {
         <DefendBench
           key={level.id}
           level={level}
-          number={route.index + 1}
+          number={ATTACK_LEVELS.length + route.index + 1}
           hasNext
           last={last}
           onNext={() => go(last ? '#/act/2' : `#/defend/${DEFEND_LEVELS[route.index + 1].id}`)}
@@ -334,7 +337,15 @@ export function App() {
       );
       break;
     case 'intro':
-      screen = <Intro handsOver={introHandsOver} onDone={leaveIntro} />;
+      screen = (
+        <Intro
+          key={route.part}
+          part={route.part}
+          handsOver={introHandsOver}
+          actOneClosed={!!progress[ATTACK_LEVELS[ATTACK_LEVELS.length - 1].id]?.completed}
+          onDone={leaveIntro}
+        />
+      );
       break;
     case 'how-real':
       screen = (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
-import { CHIPS, HANDLER, TITLE_LINES, VENDOR } from '../game/story';
+import { INTRO_CHAPTERS } from '../game/intro';
+import { CHIPS, HANDLER, LAB, TITLE_LINES, VENDOR } from '../game/story';
 import { ATTACK_LEVELS, DEFEND_LEVELS } from '../levels';
 import { Simulation } from '../sim';
 import { DieCanvas } from './bench/DieCanvas';
@@ -152,7 +153,7 @@ interface Resume {
 export function nextContract(progress: Progress): Resume | null {
   const all = [
     ...ATTACK_LEVELS.map((l, i) => ({ id: l.id, hash: `#/attack/${l.id}`, n: `Contract ${String(i + 1).padStart(2, '0')}` })),
-    ...DEFEND_LEVELS.map((l, i) => ({ id: l.id, hash: `#/defend/${l.id}`, n: `Design ${String(i + 1).padStart(2, '0')}` })),
+    ...DEFEND_LEVELS.map((l, i) => ({ id: l.id, hash: `#/defend/${l.id}`, n: `Contract ${String(ATTACK_LEVELS.length + i + 1).padStart(2, '0')}` })),
   ];
   if (!all.some((l) => progress[l.id]?.completed)) return null;
   const next = all.find((l) => !progress[l.id]?.completed);
@@ -258,7 +259,9 @@ export function TitleScreen({ progress, off, introFirst, muted, tutorialPending,
       <div className="attract-fade" aria-hidden="true" />
 
       <main id="main" className="title2-main" tabIndex={-1}>
-        <p className="dymo">Red team contract / {VENDOR.full}</p>
+        <p className="dymo">
+          {LAB.full} / {VENDOR.mark} chips under test
+        </p>
         <h1 className="visually-hidden">Hammer Time</h1>
         <LogoCanvas on={boot >= 2} />
         <p className="pitch">Flip one bit you are never allowed to touch.</p>
@@ -298,9 +301,11 @@ export function TitleScreen({ progress, off, introFirst, muted, tutorialPending,
             >
               How to play <small>30 seconds</small>
             </button>
-            <button type="button" className="keybtn wide" {...menuSound} onClick={() => go('#/intro')}>
-              What is Rowhammer? <small>the bug, in 30 seconds</small>
-            </button>
+            {INTRO_CHAPTERS.map((c) => (
+              <button key={c.id} type="button" className="keybtn replay" {...menuSound} onClick={() => go(`#/intro/${c.id}`)}>
+                {c.menu} <small>{c.title.toLowerCase()}</small>
+              </button>
+            ))}
             <button type="button" className="toggle" role="switch" aria-checked={!muted} {...menuSound} onClick={onToggleSound}>
               <span className="engrave">Sound</span>
               <span className="toggle-track" aria-hidden="true">

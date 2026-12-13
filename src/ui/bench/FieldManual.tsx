@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { INTRO_CHAPTERS } from '../../game/intro';
 import { MECHANICS, mechanicSource } from '../../game/mechanics';
 import { VENDOR } from '../../game/story';
 import { useGame } from '../game';
@@ -36,15 +37,19 @@ export function FieldManual() {
         </p>
         <p className="manual-intro">
           <span className="sec">4.0</span> New to all this?{' '}
-          <a href="#/intro" data-intro-link>
-            What is Rowhammer?
-          </a>{' '}
-          The bug in five pictures, about 30 seconds.
+          {INTRO_CHAPTERS.map((c) => (
+            <span key={c.id}>
+              <a href={`#/intro/${c.id}`} data-intro-link={c.id}>
+                {c.menu}
+              </a>{' '}
+              {c.id === 'bug' ? 'The bug, in seven pictures. ' : 'Who you work for, and what the job is.'}
+            </span>
+          ))}
         </p>
         <ol className="manual-list">
           {MECHANICS.map((m, i) => {
             const src = mechanicSource(m);
-            const where = `${src.act === 1 ? 'contract' : 'design'} ${String(src.number).padStart(2, '0')}`;
+            const where = `contract ${String(src.number).padStart(2, '0')}`;
             return known.has(m.id) ? (
               <li key={m.id}>
                 <h3>
