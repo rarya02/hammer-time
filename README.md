@@ -18,9 +18,12 @@ It takes under a minute to learn and runs entirely in your browser: [rarya02.git
 - **A guided first contract**, one instruction at a time, then one-sentence callouts the first time anything new appears, all filed in a Field Manual you can open from any contract.
 - **Stars, a campaign map and eight commendations.** Chips are sealed until the one before is closed, and the end of each act has a report with a spoiler-free result to share.
 - **A sandbox** with every parameter exposed, presets for the four classic attacks, and a probe you can put on any cell.
-- **Synthesized sound and music.** Every effect and the title theme are made with the Web Audio API. The theme is a low drone, a sparse melody in D minor and a tick that counts out the chip's refresh window; it is composed as it plays, runs about four and a half minutes before its form repeats, and drops to a quiet bed during a contract. There are separate controls for volume, music and the bench hum, and a mixer at `#/mixer` for tuning every level by ear.
+- **Synthesized sound and music.** Every effect and all of the music is made with the Web Audio API. The title theme is a low drone, a sparse melody in D minor and a tick that counts out the chip's refresh window; it is composed as it plays and runs about four and a half minutes before its form repeats. It plays on the title, the map and the reports.
+- **Music that follows the run.** Contracts have their own music in the same key, so one fades into the other. While you plan a pattern it is a calm bed. When a run starts a bass line and a clock come in, and they tighten as the lock bit leaks toward its flip and relax each time a refresh fills it back up. A win resolves, a fail drops to silence, and a paused run is heard as if from the next room. Act 2 gets a steadier variation, with every note on the beat, and The Wall a colder one in bare fifths.
+- **One settings panel**, opened from the title, the map and the pause menu: master, music and effects volume, the bench hum, mute all, reduce motion (which can overrule the system setting either way), screen shake, the default run speed, unlock all contracts, replay the intro, and reset progress behind a confirmation. Every change applies at once and is remembered. A mixer at `#/mixer` tunes every sound and every layer of the music by ear.
+- **A way back from everywhere.** `Esc` or the Menu key pauses a contract and offers Resume, Restart, Settings, the Field Manual, the campaign map and the title. A strip at the top of every contract says which act, contract and chip this is, with arrows to the contracts on either side. Every result sheet ends with the same three choices: next contract, retry, campaign map. The browser's back button goes to the previous screen.
 - **A bench that powers on.** Browsers only allow sound after a first press, so the title waits dark until you press a key or tap, then the lamp, the logo and the instruments come on. With sound switched off it skips straight to the title.
-- **Accessible.** Everything works from the keyboard, readings are announced to screen readers, nothing is shown by color alone, motion and shake switch off under `prefers-reduced-motion`, and phones get their own layout with the oscilloscope pinned to the top.
+- **Accessible.** Everything works from the keyboard, readings are announced to screen readers, nothing is shown by color alone, motion and shake switch off under `prefers-reduced-motion` or from the settings panel, and phones get their own layout with the oscilloscope pinned to the top and the menu and back controls along the bottom, under the thumb.
 
 ## How to play
 
@@ -41,7 +44,7 @@ It takes under a minute to learn and runs entirely in your browser: [rarya02.git
 | `Backspace` | Remove the last step of the pattern |
 | `H` | Ask PARITY for a hint |
 | `M` | Open the Field Manual |
-| `Esc` | Dismiss a callout, close a dialog, or skip the tutorial |
+| `Esc` | Close whatever is on top: a callout, a dialog, the tutorial. With nothing open, pause and open the menu |
 
 ### Scoring
 
@@ -97,9 +100,9 @@ src/
   sim/        simulation core: memory, RNG, simulation loop, defenses, Graphene bound
   levels/     the contracts as data, plus solvability and Graphene proof tests
   game/       the rules around the sim: intro script, story, stars, commendations, mechanics, explanations, sharing
-  ui/         app shell, controller, saved progress and settings, synthesized sound and music
+  ui/         app shell, controller, saved progress and settings, the settings panel, the Escape stack, synthesized sound and music
   ui/intro/   the intro: two chapters of scenes drawn as functions of time, and the hammering race
-  ui/bench/   the bench: die renderer, instruments, deck, result sheets, map, reports, Field Manual, mixer
+  ui/bench/   the bench: die renderer, instruments, deck, pause menu, result sheets, map, reports, Field Manual, mixer
   styles/     design tokens and the bench world
 ```
 
