@@ -1,5 +1,19 @@
-import { useState } from 'react';
-import { MIX, getMix, playBlip, setMix, sfx, startAmbient, stopAmbient, unlockAudio, type SoundName } from '../sound';
+import { useEffect, useState } from 'react';
+import type { MusicLayer } from '../music';
+import {
+  MIX,
+  getMix,
+  playBlip,
+  setMix,
+  setMusic,
+  sfx,
+  soloMusic,
+  startAmbient,
+  stopAmbient,
+  unlockAudio,
+  type MusicState,
+  type SoundName,
+} from '../sound';
 import { useGame } from '../game';
 import { ShareButton } from './ShareButton';
 
@@ -30,6 +44,25 @@ const SOUNDS: { name: SoundName; label: string; play: () => void }[] = [
       window.setTimeout(stopAmbient, 4000);
     },
   },
+  { name: 'hover', label: 'Title menu: arriving on an item', play: () => [0, 1, 2].forEach((i) => window.setTimeout(() => sfx.hover(), i * 160)) },
+  { name: 'select', label: 'Title menu: choosing an item', play: () => sfx.select() },
+  {
+    name: 'attract',
+    label: 'The chip behind the title: strikes, then the flip',
+    play: () => {
+      Array.from({ length: 14 }, (_, i) => window.setTimeout(() => sfx.attractHit(i / 14), i * 72));
+      window.setTimeout(() => sfx.attractFlip(), 14 * 72);
+    },
+  },
+  { name: 'fill', label: 'Intro: buckets filling', play: () => [0, 2, 3, 6].forEach((n, i) => window.setTimeout(() => sfx.fill(n), i * 300)) },
+];
+
+/** The layers of the title theme. They are heard with the music playing, not one shot at a time. */
+const LAYERS: { name: MusicLayer; label: string }[] = [
+  { name: 'musicDrone', label: 'The low drone' },
+  { name: 'musicPad', label: 'The chords under the melody' },
+  { name: 'musicMelody', label: 'The melody and its echo' },
+  { name: 'musicTick', label: 'The tick, and the sweep that closes each window' },
 ];
 
 /**
@@ -40,6 +73,27 @@ const SOUNDS: { name: SoundName; label: string; play: () => void }[] = [
 export function Mixer() {
   const game = useGame();
   const [, redraw] = useState(0);
+  // The music is silent on this page until asked for, so the effects can be judged alone.
+  const [playing, setPlaying] = useState<MusicState>('off');
+  const [solo, setSolo] = useState<MusicLayer | null>(null);
+  const play = (state: MusicState) => {
+    unlockAudio();
+    setMusic(state);
+    setPlaying(state);
+  };
+  const toggleSolo = (layer: MusicLayer) => {
+    const next = solo === layer ? null : layer;
+    soloMusic(next);
+    setSolo(next);
+    if (next && playing === 'off') play('full');
+  };
+  useEffect(
+    () => () => {
+      soloMusic(null);
+      setMusic('off');
+    },
+    [],
+  );
   const current = getMix();
   const changed = (name: SoundName, value: number) => {
     setMix(name, value);
@@ -100,6 +154,55 @@ export function Mixer() {
           </tbody>
         </table>
 
+        <h2 className="sheet-h">Music</h2>
+        <p className="manual-count">
+          Start the theme, then set each layer while it plays. Solo plays one layer alone. The level bed is what is left of the theme while a chip
+          is on the bench: no tick, less melody, everything duller and quieter. The overall music level is the Music slider above.
+        </p>
+        <div className="mixer-music" role="group" aria-label="Play the music">
+          <button type="button" className="key small" aria-pressed={playing === 'full'} onClick={() => play('full')}>
+            Play the theme
+          </button>
+          <button type="button" className="key small" aria-pressed={playing === 'bed'} onClick={() => play('bed')}>
+            Play the level bed
+          </button>
+          <button type="button" className="key small" aria-pressed={playing === 'off'} onClick={() => play('off')}>
+            Stop
+          </button>
+        </div>
+        <table className="mixer-table">
+          <caption className="visually-hidden">Level of each layer of the music</caption>
+          <tbody>
+            {LAYERS.map((l) => (
+              <tr key={l.name}>
+                <th scope="row">
+                  <code>{l.name}</code>
+                  <span>{l.label}</span>
+                </th>
+                <td>
+                  <input
+                    id={`mix-${l.name}`}
+                    type="range"
+                    min={0}
+                    max={2}
+                    step={0.05}
+                    value={current[l.name]}
+                    aria-label={`${l.name} level`}
+                    aria-valuetext={`${Math.round(current[l.name] * 100)} percent`}
+                    onChange={(e) => changed(l.name, Number(e.target.value))}
+                  />
+                </td>
+                <td className="mixer-val">{current[l.name].toFixed(2)}</td>
+                <td>
+                  <button type="button" className="key small" aria-pressed={solo === l.name} onClick={() => toggleSolo(l.name)}>
+                    Solo
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
         <div className="sheet-actions">
           <ShareButton text={table} />
           <button
@@ -120,7 +223,7 @@ export function Mixer() {
   );
 }
 
-/** Master volume and the hum switch. Used on the map and on the mixer page. */
+/** Master volume, music volume and the hum switch. Used on the map and on the mixer page. */
 export function SoundSettings() {
   const game = useGame();
   const { settings } = game;
@@ -142,6 +245,22 @@ export function SoundSettings() {
           onPointerUp={() => sfx.click()}
         />
         <output htmlFor="volume">{Math.round(settings.volume * 100)}%</output>
+      </div>
+      <div className="fader">
+        <label className="engrave" htmlFor="music-volume">
+          Music
+        </label>
+        <input
+          id="music-volume"
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={settings.music}
+          aria-valuetext={settings.music === 0 ? 'off' : `${Math.round(settings.music * 100)} percent`}
+          onChange={(e) => game.change({ music: Number(e.target.value) })}
+        />
+        <output htmlFor="music-volume">{settings.music === 0 ? 'off' : `${Math.round(settings.music * 100)}%`}</output>
       </div>
       <button type="button" className="toggle" role="switch" aria-checked={settings.hum} onClick={() => game.change({ hum: !settings.hum })}>
         <span className="engrave">Bench hum</span>
