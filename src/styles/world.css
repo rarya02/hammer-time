@@ -4822,6 +4822,38 @@ a.where-step:hover {
 .mixer-music + .mixer-music {
   margin-top: 8px;
 }
+/* The two themes, side by side, to play one against the other. */
+.mixer-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  align-items: stretch;
+  margin: 10px 0 18px;
+}
+.mixer-theme {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  border: 2px solid var(--paper-ink);
+}
+.mixer-theme .key {
+  width: 100%;
+}
+.mixer-theme p {
+  margin: 0;
+  font: 500 0.78rem/1.4 var(--mono);
+}
+.mixer-compare > .key.small {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+@media (max-width: 520px) {
+  .mixer-compare {
+    grid-template-columns: 1fr;
+  }
+}
+
 
 /* A result always ends the same way: next, retry, map. */
 .sheet-actions a.key {

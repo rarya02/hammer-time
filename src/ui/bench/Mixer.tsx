@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { ContractLayer, ContractPhase, ContractVariant } from '../contractMusic';
-import type { MusicLayer } from '../music';
+import { CONTRACT_THEME, type ContractLayer, type ContractPhase, type ContractVariant } from '../contractMusic';
+import { TITLE_THEME, type MusicLayer } from '../music';
 import {
   MIX,
   getMix,
@@ -20,6 +20,12 @@ import {
 } from '../sound';
 import { useGame } from '../game';
 import { ShareButton } from './ShareButton';
+
+/** "Drone, held chords, melody, tick": a list as a sentence. */
+const list = (items: readonly string[]) => {
+  const text = items.join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
 
 /** What each sound is, and how to hear it. */
 const SOUNDS: { name: SoundName; label: string; play: () => void }[] = [
@@ -71,11 +77,12 @@ const LAYERS: { name: MusicLayer; label: string }[] = [
 
 /** The layers of the contract music. They are heard with it playing, in whichever state is chosen. */
 const BENCH_LAYERS: { name: ContractLayer; label: string }[] = [
-  { name: 'benchPad', label: 'The chords and the low note under them' },
-  { name: 'benchPulse', label: 'The plucked notes of the planning bed' },
-  { name: 'benchBass', label: 'The bass line that comes in with a run' },
-  { name: 'benchTension', label: 'The tension: held notes and a clock, rising as the lock bit leaks' },
-  { name: 'benchResolve', label: 'The ending: a resolution on a win, a falling note on a failure' },
+  { name: 'benchBass', label: 'The sequenced bass. Its filter opens as the lock bit leaks' },
+  { name: 'benchKick', label: 'The kick. It only plays during a run' },
+  { name: 'benchClick', label: 'The clicks: hats and rims' },
+  { name: 'benchLead', label: 'The plucked lead and its echo' },
+  { name: 'benchTension', label: 'The tension: sixteenths and a blip on one note, rising as the lock bit leaks' },
+  { name: 'benchResolve', label: 'The ending: the lead runs up the home chord on a win, the bass falls away on a failure' },
 ];
 const VARIANTS: { value: ContractVariant; label: string }[] = [
   { value: 'attack', label: 'Act 1' },
@@ -203,18 +210,38 @@ export function Mixer() {
 
         <h2 className="sheet-h">Music</h2>
         <p className="manual-count">
-          Start the theme, then set each layer while it plays. Solo plays one layer alone. The level bed is what is left of the theme while a chip
-          is being read: no tick, less melody, everything duller and quieter. The overall music level is the Music slider in Settings.
+          Two pieces. Play one, then the other, to hear them against each other. The overall music level is the Music slider in Settings.
         </p>
-        <div className="mixer-music" role="group" aria-label="Play the music">
-          <button type="button" className="key small" aria-pressed={playing === 'full'} onClick={() => play('full')}>
-            Play the theme
-          </button>
-          <button type="button" className="key small" aria-pressed={playing === 'bed'} onClick={() => play('bed')}>
-            Play the page bed
-          </button>
+        <div className="mixer-compare" role="group" aria-label="Compare the two themes">
+          <div className="mixer-theme">
+            <button type="button" className="key" aria-pressed={playing === 'full'} onClick={() => play('full')}>
+              Play title theme
+            </button>
+            <p>
+              {TITLE_THEME.tonic} {TITLE_THEME.mode}, {Math.round(TITLE_THEME.bpm)} beats a minute. {list(TITLE_THEME.instruments)}. Title, map and reports.
+            </p>
+          </div>
+          <div className="mixer-theme">
+            <button type="button" className="key" aria-pressed={playing === 'contract'} onClick={() => playContract('attack', 'running')}>
+              Play contract theme
+            </button>
+            <p>
+              {CONTRACT_THEME.tonic} {CONTRACT_THEME.mode}, {Math.round(CONTRACT_THEME.bpm)} beats a minute. {list(CONTRACT_THEME.instruments)}. Contracts and the sandbox.
+            </p>
+          </div>
           <button type="button" className="key small" aria-pressed={playing === 'off'} onClick={() => play('off')}>
             Stop
+          </button>
+        </div>
+
+        <h2 className="sheet-h">Title theme</h2>
+        <p className="manual-count">
+          Set each layer while it plays. Solo plays one layer alone. The page bed is what is left of the theme under a page: no tick, less melody,
+          everything duller and quieter.
+        </p>
+        <div className="mixer-music" role="group" aria-label="Title theme">
+          <button type="button" className="key small" aria-pressed={playing === 'bed'} onClick={() => play('bed')}>
+            Play the page bed
           </button>
         </div>
         <table className="mixer-table">
@@ -252,9 +279,9 @@ export function Mixer() {
 
         <h2 className="sheet-h">Contract music</h2>
         <p className="manual-count">
-          Pick a variant and a state, then set each layer while it plays. Running follows the lock bit: move the slider to hear the music tighten
-          as the bit gets close to flipping and let go when a refresh fills it back up. Win and Fail play the ending from a run, and the
-          planning bed comes back by itself.
+          Pick a variant and a state, then set each layer while it plays. Planning is the track at its lightest, and Running is all of it.
+          Running follows the lock bit: move the slider to hear the music tighten as the bit gets close to flipping and let go when a refresh
+          fills it back up. Win and Fail play the ending from a run, and the planning version comes back by itself.
         </p>
         <div className="mixer-music" role="group" aria-label="Contract music variant">
           {VARIANTS.map((v) => (
@@ -269,9 +296,6 @@ export function Mixer() {
               {p.label}
             </button>
           ))}
-          <button type="button" className="key small" aria-pressed={playing === 'off'} onClick={() => play('off')}>
-            Stop the contract music
-          </button>
         </div>
         <div className="fader mixer-intensity">
           <label className="engrave" htmlFor="mix-intensity">

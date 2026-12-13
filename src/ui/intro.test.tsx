@@ -240,9 +240,15 @@ describe('music from screen to screen', () => {
     for (const layer of ['musicDrone', 'musicPad', 'musicMelody', 'musicTick']) {
       expect((screen.getByLabelText(`${layer} level`) as HTMLInputElement).type).toBe('range');
     }
-    // Four layers of the theme and five of the contract music.
-    expect(screen.getAllByRole('button', { name: 'Solo' })).toHaveLength(9);
-    click('Play the theme');
+    // Four layers of the title theme and six of the contract music.
+    expect(screen.getAllByRole('button', { name: 'Solo' })).toHaveLength(10);
+    // The two pieces start side by side, to be compared.
+    const compare = document.querySelector('.mixer-compare')!;
+    expect([...compare.querySelectorAll('.mixer-theme > button')].map((b) => b.textContent)).toEqual(['Play title theme', 'Play contract theme']);
+    click('Play contract theme');
+    expect(vi.mocked(sound.setContractMusic).mock.calls.at(-1)?.slice(0, 2)).toEqual(['attack', 'running']);
+    expect(lastMusic()).toBe('contract');
+    click('Play title theme');
     expect(lastMusic()).toBe('full');
     click('Play the page bed');
     expect(lastMusic()).toBe('bed');

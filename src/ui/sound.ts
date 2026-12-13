@@ -40,9 +40,10 @@ export const MIX = {
   musicPad: 1,
   musicMelody: 1,
   musicTick: 1,
-  benchPad: 1,
-  benchPulse: 1.5,
   benchBass: 1,
+  benchKick: 1,
+  benchClick: 1,
+  benchLead: 1,
   benchTension: 1,
   benchResolve: 1,
 };
@@ -475,7 +476,7 @@ function startBench(): void {
   const filter = ac.createBiquadFilter();
   filter.type = 'lowpass';
   filter.Q.value = 0.5;
-  filter.frequency.value = 2600;
+  filter.frequency.value = 5000;
   const state = ac.createGain();
   state.gain.value = 0;
   player.out.connect(filter).connect(state).connect(out.duck);
@@ -526,7 +527,7 @@ function applyBench(): void {
       const want = musicSolo ? (layer === musicSolo ? 1 : 0) : m.layers[layer];
       b.player.setMode(layer, want, fade);
     }
-    b.player.setPressure(musicSolo === 'benchTension' ? Math.max(m.edge, contractIntensity) : m.edge, m.tremolo);
+    b.player.setPressure(m.run, musicSolo === 'benchTension' ? Math.max(m.edge, contractIntensity) : m.edge, m.bright);
   } catch {
     // ignore
   }

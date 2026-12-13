@@ -1,34 +1,23 @@
-import { CONTRACT_LAYERS, composeContractBar, type ContractEvent, type ContractLayer, type ContractVariant } from './contractMusic';
-import { BAR, STEP } from './music';
+import { CONTRACT_BAR, CONTRACT_LAYERS, CONTRACT_STEP, composeContractBar, type ContractEvent, type ContractLayer, type ContractVariant } from './contractMusic';
 
 /**
  * Plays the score in contractMusic.ts through the Web Audio API. Like the
  * title theme's player it works on any audio context, including an offline
  * one, so the music can be rendered and measured without being heard.
  *
+ * None of its instruments is one of the title theme's. There is no drone and
+ * nothing is held: a bass that is a filtered saw wave with a hard gate, a
+ * kick that is a falling sine, clicks cut out of noise, and a lead that is a
+ * square wave plucked through a closing filter into an echo.
+ *
  * Every layer has two gains in a row: `mix` is its level in the mixer, and
- * `mode` is how much of it the run wants right now. The tension layer is
- * partly held notes that never stop, so it can follow the lock bit from one
- * instant to the next instead of waiting for the next bar.
+ * `mode` is how much of it the run wants right now. Three more gates sit
+ * inside the layers and move at once, without waiting for the next bar: one
+ * for the notes that only belong to a run, one for the edge of the tension,
+ * and a filter that opens the bass as the lock bit leaks.
  */
 
-interface Voice {
-  /** The two held notes of the tension, and the note that grinds against them. */
-  held: [number, number];
-  edge: number;
-  /** The low note under the bed. */
-  drone: number;
-}
-
-const D4 = 293.665;
-const VOICES: Record<ContractVariant, Voice> = {
-  // A and D, with E flat pressing down on the D.
-  attack: { held: [D4 * 1.5, D4 * 2], edge: D4 * 2 * 2 ** (1 / 12), drone: D4 / 4 },
-  // The same two notes, and a whole tone above instead of a semitone: strain, not alarm.
-  defend: { held: [D4 * 1.5, D4 * 2], edge: D4 * 2 * 2 ** (2 / 12), drone: (D4 / 4) * 2 ** (3 / 12) },
-  // An octave up, with a semitone above the fifth.
-  wall: { held: [D4 * 3, D4 * 4.5], edge: D4 * 3 * 2 ** (1 / 12), drone: D4 / 4 },
-};
+const E4 = 329.628;
 
 export class ContractPlayer {
   /** Everything the player makes, before the screen fade, the duck and the music volume. */
@@ -38,16 +27,23 @@ export class ContractPlayer {
   private readonly noise: AudioBuffer;
   private readonly mix = {} as Record<ContractLayer, GainNode>;
   private readonly mode = {} as Record<ContractLayer, GainNode>;
-  private readonly pulseIn: GainNode;
-  private readonly tickEdge: GainNode;
+  /** The bass, before its own filter. */
+  private readonly bassIn: GainNode;
+  private readonly bassTone: BiquadFilterNode;
+  /** Bass notes and clicks that are only heard while a run is going. */
+  private readonly bassRun: GainNode;
+  private readonly clickRun: GainNode;
+  private readonly leadIn: GainNode;
+  private readonly edge: GainNode;
   private bar = 0;
   private nextBarAt = 0;
-  private held: { edge: AudioParam; tremolo: AudioParam; cutoff: AudioParam; stop: (at: number) => void } | null = null;
+  private on = false;
 
   constructor(ac: BaseAudioContext, noise: AudioBuffer, levels: Record<ContractLayer, number>, variant: ContractVariant) {
     this.ac = ac;
     this.noise = noise;
     this.variant = variant;
+    const wall = variant === 'wall';
     this.out = ac.createGain();
     for (const layer of CONTRACT_LAYERS) {
       const mix = ac.createGain();
@@ -59,52 +55,69 @@ export class ContractPlayer {
       this.mix[layer] = mix;
       this.mode[layer] = mode;
     }
-    // The plucks ring on in an echo. On The Wall it is longer and comes back more often.
+
+    // The bass goes through one filter of its own, which opens as the lock bit leaks.
+    this.bassTone = ac.createBiquadFilter();
+    this.bassTone.type = 'lowpass';
+    this.bassTone.Q.value = 1.4;
+    this.bassTone.frequency.value = wall ? 420 : 620;
+    this.bassIn = ac.createGain();
+    this.bassIn.connect(this.bassTone).connect(this.mix.benchBass);
+    this.bassRun = ac.createGain();
+    this.bassRun.gain.value = 0;
+    this.bassRun.connect(this.bassIn);
+
+    this.clickRun = ac.createGain();
+    this.clickRun.gain.value = 0;
+    this.clickRun.connect(this.mix.benchClick);
+
+    // The lead rings on in an echo three sixteenths long. On The Wall it is longer and comes back more often.
     const echo = ac.createDelay(2);
-    echo.delayTime.value = STEP * (variant === 'wall' ? 6 : 3);
+    echo.delayTime.value = CONTRACT_STEP * (wall ? 6 : 3);
     const feedback = ac.createGain();
-    feedback.gain.value = variant === 'wall' ? 0.5 : 0.3;
+    feedback.gain.value = wall ? 0.55 : 0.35;
     const dark = ac.createBiquadFilter();
     dark.type = 'lowpass';
-    dark.frequency.value = variant === 'wall' ? 2600 : 1800;
+    dark.frequency.value = wall ? 3200 : 2400;
     const wet = ac.createGain();
-    wet.gain.value = variant === 'wall' ? 0.6 : 0.4;
-    this.pulseIn = ac.createGain();
-    this.pulseIn.connect(this.mix.benchPulse);
-    this.pulseIn.connect(echo);
+    wet.gain.value = wall ? 0.6 : 0.4;
+    this.leadIn = ac.createGain();
+    this.leadIn.connect(this.mix.benchLead);
+    this.leadIn.connect(echo);
     echo.connect(dark).connect(feedback).connect(echo);
-    dark.connect(wet).connect(this.mix.benchPulse);
-    // The ticks between the ticks have a gain of their own: they arrive only near the flip.
-    this.tickEdge = ac.createGain();
-    this.tickEdge.gain.value = 0;
-    this.tickEdge.connect(this.mix.benchTension);
+    dark.connect(wet).connect(this.mix.benchLead);
+
+    // The edge of the tension has a gain of its own: it arrives only near the flip.
+    this.edge = ac.createGain();
+    this.edge.gain.value = 0;
+    this.edge.connect(this.mix.benchTension);
   }
 
   get running(): boolean {
-    return this.held !== null;
+    return this.on;
   }
 
   /** Begin from the first bar. */
   start(at: number): void {
-    if (this.held) return;
+    if (this.on) return;
+    this.on = true;
     this.bar = 0;
     this.nextBarAt = at;
-    this.startHeld(at);
   }
 
   /** Schedule every bar that starts before `until`. Call it often with a time a little ahead of now. */
   schedule(until: number): void {
-    if (!this.held) return;
+    if (!this.on) return;
     while (this.nextBarAt < until) {
       for (const e of composeContractBar(this.variant, this.bar)) this.play(e, this.nextBarAt);
       this.bar++;
-      this.nextBarAt += BAR;
+      this.nextBarAt += CONTRACT_BAR;
     }
   }
 
-  stop(at: number): void {
-    this.held?.stop(at);
-    this.held = null;
+  /** Stop composing. Notes already scheduled are short, and the deck's own fade covers them. */
+  stop(_at: number): void {
+    this.on = false;
   }
 
   setMix(layer: ContractLayer, value: number): void {
@@ -119,161 +132,131 @@ export class ContractPlayer {
     g.setTargetAtTime(value, t, timeConstant);
   }
 
-  /** How hard the tension presses: the grinding note and the extra ticks, and how fast the held notes tremble. */
-  setPressure(edge: number, tremoloHz: number, timeConstant = 0.25): void {
-    if (!this.held) return;
+  /**
+   * How hard the run is pressing: whether the notes of a run are let through,
+   * how much of the tension's edge is heard, and how far the bass is opened.
+   */
+  setPressure(run: number, edge: number, bright: number, timeConstant = 0.2): void {
     const t = this.ac.currentTime;
-    this.held.edge.setTargetAtTime(0.5 * edge, t, timeConstant);
-    this.tickEdge.gain.setTargetAtTime(edge, t, timeConstant);
-    this.held.tremolo.setTargetAtTime(tremoloHz, t, timeConstant);
-    this.held.cutoff.setTargetAtTime(900 + 1500 * edge, t, timeConstant);
+    this.bassRun.gain.setTargetAtTime(run, t, Math.min(timeConstant, 0.08));
+    this.clickRun.gain.setTargetAtTime(run, t, Math.min(timeConstant, 0.08));
+    this.edge.gain.setTargetAtTime(edge, t, timeConstant);
+    const base = this.variant === 'wall' ? 420 : 620;
+    this.bassTone.frequency.setTargetAtTime(base + (this.variant === 'wall' ? 900 : 2200) * bright, t, timeConstant);
   }
 
   /**
-   * The end of a run. A win resolves: the chord a step below home, then home.
-   * A failure is one low note falling away into nothing.
+   * The end of a run. A win is the lead running up the home chord and
+   * ringing there. A failure is the bass falling an octave and going out.
    */
   resolve(kind: 'won' | 'failed', at: number): void {
     const ac = this.ac;
     const dest = this.mix.benchResolve;
-    const swell = (freq: number, t: number, attack: number, hold: number, release: number, level: number, cutoff: number) => {
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(level, t + attack);
-      g.gain.setValueAtTime(level, t + attack + hold);
-      g.gain.linearRampToValueAtTime(0, t + attack + hold + release);
-      const lp = ac.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = cutoff;
-      lp.connect(g).connect(dest);
-      for (const [type, ratio, amount] of [['triangle', 1, 1], ['sawtooth', 1.003, 0.22]] as [OscillatorType, number, number][]) {
-        const o = ac.createOscillator();
-        o.type = type;
-        o.frequency.value = freq * ratio;
-        const og = ac.createGain();
-        og.gain.value = amount;
-        o.connect(og).connect(lp);
-        o.start(t);
-        o.stop(t + attack + hold + release + 0.05);
-      }
-    };
     if (kind === 'failed') {
-      // Down a fourth and out.
       const o = ac.createOscillator();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(110, at);
-      o.frequency.exponentialRampToValueAtTime(73.4, at + 1.6);
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(82.4, at);
+      o.frequency.exponentialRampToValueAtTime(41.2, at + 1.2);
       const lp = ac.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 500;
-      const g = ac.createGain();
+      lp.frequency.setValueAtTime(700, at);
+      lp.frequency.exponentialRampToValueAtTime(90, at + 1.4);
+      const g = this.quiet();
       g.gain.setValueAtTime(0.0001, at);
-      g.gain.exponentialRampToValueAtTime(0.1, at + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + 2.4);
+      g.gain.exponentialRampToValueAtTime(0.16, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 1.8);
       o.connect(lp).connect(g).connect(dest);
       o.start(at);
-      o.stop(at + 2.5);
+      o.stop(at + 1.9);
       return;
     }
-    const c = D4 * 2 ** (-2 / 12);
-    // Each variant comes home its own way: C to D minor, B flat to F, and bare fifths on The Wall.
-    const first: Record<ContractVariant, number[]> = {
-      attack: [c / 2, (c / 2) * 1.5, D4, c * 1.5],
-      defend: [(D4 / 2) * 2 ** (-4 / 12), (D4 / 2) * 2 ** (3 / 12), D4, D4 * 2 ** (3 / 12)],
-      wall: [c, c * 1.5, D4 * 2],
+    // Each variant comes home its own way: E minor seventh, G major, and bare fifths on The Wall.
+    const runs: Record<ContractVariant, number[]> = {
+      attack: [-12, -5, 0, 3, 7, 10, 12],
+      defend: [-9, -2, 3, 7, 10, 15],
+      wall: [0, 7, 12, 19],
     };
-    const home: Record<ContractVariant, number[]> = {
-      attack: [D4 / 2, (D4 / 2) * 1.5, D4 * 2 ** (2 / 12), D4 * 2 ** (3 / 12), D4 * 1.5],
-      defend: [(D4 / 4) * 2 ** (3 / 12), (D4 / 2) * 2 ** (3 / 12), D4 * 2 ** (-2 / 12), D4 * 2 ** (3 / 12), D4 * 2 ** (7 / 12)],
-      wall: [D4, D4 * 1.5, D4 * 2 * 2 ** (2 / 12)],
-    };
-    const cutoff = this.variant === 'wall' ? 2400 : 1500;
-    for (const f of first[this.variant]) swell(f, at + 0.15, 0.5, 1.2, 1.4, 0.034, cutoff);
-    for (const f of home[this.variant]) swell(f, at + 1.9, 0.9, 1.6, 2.6, 0.034, cutoff);
+    const semis = runs[this.variant];
+    const gap = this.variant === 'wall' ? CONTRACT_STEP * 3 : CONTRACT_STEP * 1.5;
+    semis.forEach((s, i) => {
+      const last = i === semis.length - 1;
+      this.pluck(E4 * 2 ** (s / 12), at + 0.1 + i * gap, last ? 2.6 : 0.9, 0.05 * (0.7 + (0.3 * i) / semis.length), dest);
+    });
+    // And the home note stays a while under it, soft.
+    const home = E4 * 2 ** (semis[0] / 12);
+    const t = at + 0.1 + semis.length * gap;
+    const g = this.quiet();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
+    const o = ac.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = home;
+    o.connect(g).connect(dest);
+    o.start(t);
+    o.stop(t + 2.9);
   }
 
-  /** What never stops while the music plays: a low note under the bed, and the held notes of the tension. */
-  private startHeld(at: number): void {
+  /** One plucked note: a square wave and its octave through a filter that snaps shut. */
+  private pluck(freq: number, t: number, dur: number, level: number, dest: AudioNode): void {
     const ac = this.ac;
-    const voice = VOICES[this.variant];
-    const all: (OscillatorNode | AudioBufferSourceNode)[] = [];
-    const osc = (type: OscillatorType, freq: number): OscillatorNode => {
-      const o = ac.createOscillator();
-      o.type = type;
-      o.frequency.value = freq;
-      all.push(o);
-      return o;
-    };
-
-    // The drone, in the bed. Quieter and purer than the title's.
-    const rise = ac.createGain();
-    rise.gain.setValueAtTime(0, at);
-    rise.gain.linearRampToValueAtTime(1, at + 3);
-    rise.connect(this.mix.benchPad);
+    const wall = this.variant === 'wall';
+    const defend = this.variant === 'defend';
+    const g = this.quiet();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(level, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     const lp = ac.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = this.variant === 'wall' ? 140 : 200;
-    const body = ac.createGain();
-    body.gain.value = this.variant === 'wall' ? 0.045 : 0.06;
-    lp.connect(body).connect(rise);
-    osc('sawtooth', voice.drone).connect(lp);
-    osc('sawtooth', voice.drone * 1.004).connect(lp);
-    const sub = ac.createGain();
-    sub.gain.value = 0.03;
-    osc('sine', voice.drone / 2).connect(sub).connect(rise);
-    if (this.variant === 'wall') {
-      // A high pair of sines a hair apart, beating slowly: the cold.
-      const air = ac.createGain();
-      air.gain.value = 0.008;
-      osc('sine', D4 * 4).connect(air);
-      osc('sine', D4 * 4 * 1.0012).connect(air);
-      air.connect(rise);
+    lp.Q.value = wall ? 0.7 : 3;
+    lp.frequency.setValueAtTime(Math.min(9000, freq * (wall ? 3 : 8)), t);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(300, freq * (wall ? 1.5 : 1.2)), t + Math.min(dur, wall ? 0.8 : 0.16));
+    lp.connect(g).connect(dest);
+    // Act 1: a hard square. Act 2: rounder. The Wall: close to a bell.
+    const parts: [OscillatorType, number, number][] = wall
+      ? [['sine', 1, 1], ['sine', 2.76, 0.2], ['sine', 5.4, 0.06]]
+      : defend
+        ? [['square', 1, 0.5], ['triangle', 1, 0.7], ['triangle', 2, 0.15]]
+        : [['square', 1, 0.8], ['square', 2.005, 0.22]];
+    for (const [type, ratio, amount] of parts) {
+      const o = ac.createOscillator();
+      o.type = type;
+      o.frequency.value = freq * ratio;
+      const og = ac.createGain();
+      og.gain.value = amount;
+      o.connect(og).connect(lp);
+      o.start(t);
+      o.stop(t + dur + 0.05);
     }
+  }
 
-    // The tension: two held notes through a band, trembling.
-    const band = ac.createBiquadFilter();
-    band.type = 'bandpass';
-    band.Q.value = 0.9;
-    band.frequency.value = 900;
-    const tremble = ac.createGain();
-    tremble.gain.value = 0.6;
-    const lfo = osc('sine', 3);
-    const depth = ac.createGain();
-    depth.gain.value = 0.4;
-    lfo.connect(depth).connect(tremble.gain);
-    const heldGain = ac.createGain();
-    heldGain.gain.value = 0.05;
-    for (const f of voice.held) {
-      osc('sawtooth', f).connect(heldGain);
-      osc('sawtooth', f * 1.005).connect(heldGain);
-    }
-    heldGain.connect(band);
-    const edgeGain = ac.createGain();
-    edgeGain.gain.value = 0;
-    const edgeBody = ac.createGain();
-    edgeBody.gain.value = 0.06;
-    osc('sawtooth', voice.edge).connect(edgeBody);
-    osc('triangle', voice.edge * 0.997).connect(edgeBody);
-    edgeBody.connect(edgeGain).connect(band);
-    band.connect(tremble).connect(this.mix.benchTension);
+  /**
+   * A gain for an envelope. It starts silent: left at its default of 1, the
+   * sample before the envelope begins gets through at full level, as a pop.
+   */
+  private quiet(): GainNode {
+    const g = this.ac.createGain();
+    g.gain.value = 0.0001;
+    return g;
+  }
 
-    for (const o of all) o.start(at);
-    this.held = {
-      edge: edgeGain.gain,
-      tremolo: lfo.frequency,
-      cutoff: band.frequency,
-      stop: (t) => {
-        for (const o of all) o.stop(t);
-        globalThis.setTimeout(() => {
-          try {
-            rise.disconnect();
-            tremble.disconnect();
-          } catch {
-            // ignore
-          }
-        }, Math.max(0, (t - ac.currentTime) * 1000) + 200);
-      },
-    };
+  /** A burst of noise through a filter: every click in the piece. */
+  private burst(t: number, type: BiquadFilterType, freq: number, q: number, level: number, dur: number, dest: AudioNode): void {
+    const ac = this.ac;
+    const src = ac.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const f = ac.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.value = freq;
+    const g = this.quiet();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(level, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(dest);
+    src.start(t, (t * 0.41) % 0.5);
+    src.stop(t + dur + 0.02);
   }
 
   private play(e: ContractEvent, barAt: number): void {
@@ -282,52 +265,17 @@ export class ContractPlayer {
     const wall = this.variant === 'wall';
     const defend = this.variant === 'defend';
     switch (e.kind) {
-      case 'pad': {
-        // A slow swell that overlaps the next chord.
-        const attack = wall ? 2.6 : 2;
-        const release = wall ? 3.4 : 2.6;
-        const level = (wall ? 0.022 : 0.032) * e.gain;
-        const g = ac.createGain();
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(level, t + attack);
-        g.gain.setValueAtTime(level, t + e.dur);
-        g.gain.linearRampToValueAtTime(0, t + e.dur + release);
-        const lp = ac.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = wall ? 2200 : defend ? 1000 : 800;
-        lp.connect(g).connect(this.mix.benchPad);
-        // Act 1 has a little grit in it, Act 2 is rounder, The Wall is close to a pure tone.
-        const parts: [OscillatorType, number, number][] = wall
-          ? [['sine', 1, 1], ['sine', 2.001, 0.12]]
-          : defend
-            ? [['triangle', 1, 1], ['sine', 2, 0.18]]
-            : [['triangle', 1, 1], ['sawtooth', 1.003, 0.25]];
-        for (const [type, ratio, amount] of parts) {
-          const o = ac.createOscillator();
-          o.type = type;
-          o.frequency.value = e.freq * ratio;
-          const og = ac.createGain();
-          og.gain.value = amount;
-          o.connect(og).connect(lp);
-          o.start(t);
-          o.stop(t + e.dur + release + 0.05);
-        }
-        break;
-      }
-      case 'pluck': {
-        // Act 1: a damped string. Act 2: a soft mallet. The Wall: a small bell that rings for a long time.
-        const dur = wall ? 2.8 : defend ? 0.9 : 0.5;
-        const level = (wall ? 0.05 : 0.07) * e.gain;
-        const g = ac.createGain();
+      case 'bass': {
+        // Tight: a hard start, and cut off before the next step unless the note is written long.
+        const dur = Math.max(0.07, e.dur * (wall ? 0.95 : 0.8));
+        const level = (wall ? 0.15 : 0.13) * e.gain;
+        const g = this.quiet();
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(level, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(level, t + 0.005);
+        g.gain.setValueAtTime(level, t + dur * 0.6);
         g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        g.connect(this.pulseIn);
-        const parts: [OscillatorType, number, number][] = wall
-          ? [['sine', 1, 1], ['sine', 2.76, 0.18], ['sine', 5.4, 0.05]]
-          : defend
-            ? [['sine', 1, 1], ['sine', 2, 0.25], ['triangle', 1.001, 0.2]]
-            : [['triangle', 1, 1], ['sine', 1, 0.5], ['sine', 3, 0.06]];
+        g.connect(e.run ? this.bassRun : this.bassIn);
+        const parts: [OscillatorType, number, number][] = wall ? [['triangle', 1, 1], ['sine', 0.5, 0.5]] : defend ? [['sawtooth', 1, 0.6], ['triangle', 1, 0.6]] : [['sawtooth', 1, 0.8], ['square', 0.5, 0.3]];
         for (const [type, ratio, amount] of parts) {
           const o = ac.createOscillator();
           o.type = type;
@@ -336,58 +284,71 @@ export class ContractPlayer {
           og.gain.value = amount;
           o.connect(og).connect(g);
           o.start(t);
-          o.stop(t + dur + 0.05);
+          o.stop(t + dur + 0.03);
         }
         break;
       }
-      case 'bass': {
-        const dur = Math.max(0.2, e.dur * (wall ? 1 : 0.9));
-        const level = (wall ? 0.2 : 0.15) * e.gain;
-        const g = ac.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(level, t + (wall ? 0.05 : 0.012));
-        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        const lp = ac.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.Q.value = 1.2;
-        lp.frequency.setValueAtTime(wall ? 220 : defend ? 420 : 620, t);
-        lp.frequency.exponentialRampToValueAtTime(wall ? 120 : 180, t + dur);
-        lp.connect(g).connect(this.mix.benchBass);
+      case 'kick': {
+        // A sine that falls fast: more of a thump than a boom, so it stays out of the way of the hammer.
+        const dur = wall ? 0.32 : 0.2;
         const o = ac.createOscillator();
-        o.type = wall ? 'sine' : defend ? 'triangle' : 'sawtooth';
-        o.frequency.value = e.freq;
-        o.connect(lp);
-        const sub = ac.createOscillator();
-        sub.type = 'sine';
-        sub.frequency.value = e.freq;
-        const sg = ac.createGain();
-        sg.gain.value = 0.6;
-        sub.connect(sg).connect(g);
-        for (const x of [o, sub]) {
-          x.start(t);
-          x.stop(t + dur + 0.05);
-        }
-        break;
-      }
-      case 'tick': {
-        // A clock: a dry click, duller on The Wall.
-        const src = ac.createBufferSource();
-        src.buffer = this.noise;
-        src.loop = true;
-        const bp = ac.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.Q.value = 2.5;
-        bp.frequency.value = (wall ? 2600 : 4600) * (e.edge ? 1.25 : 1);
-        const g = ac.createGain();
-        const level = 0.05 * e.gain;
+        o.type = 'sine';
+        o.frequency.setValueAtTime(wall ? 110 : 150, t);
+        o.frequency.exponentialRampToValueAtTime(wall ? 38 : 46, t + 0.09);
+        const g = this.quiet();
+        const level = 0.24 * e.gain;
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(level, t + 0.003);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
-        src.connect(bp).connect(g).connect(e.edge ? this.tickEdge : this.mix.benchTension);
-        src.start(t, (t * 0.41) % 0.5);
-        src.stop(t + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g).connect(this.mix.benchKick);
+        o.start(t);
+        o.stop(t + dur + 0.03);
         break;
       }
+      case 'click': {
+        const dest = e.run ? this.clickRun : this.mix.benchClick;
+        if (e.tone === 'hat') this.burst(t, 'highpass', wall ? 5200 : 7400, 0.8, 0.11 * e.gain, wall ? 0.05 : 0.03, dest);
+        else {
+          // A rim: a knock with a pitch in it.
+          this.burst(t, 'bandpass', wall ? 1300 : 1900, 3, 0.16 * e.gain, 0.045, dest);
+          const o = ac.createOscillator();
+          o.type = 'triangle';
+          o.frequency.value = wall ? 330 : 440;
+          const g = this.quiet();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.05 * e.gain, t + 0.002);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+          o.connect(g).connect(dest);
+          o.start(t);
+          o.stop(t + 0.05);
+        }
+        break;
+      }
+      case 'lead':
+        this.pluck(e.freq, t, wall ? 1.6 : defend ? 0.34 : 0.22, (wall ? 0.095 : 0.105) * e.gain, this.leadIn);
+        break;
+      case 'pulse': {
+        // A short, thin blip on one note, like a counter.
+        const dur = 0.07;
+        const o = ac.createOscillator();
+        o.type = 'square';
+        o.frequency.value = e.freq;
+        const bp = ac.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 2;
+        bp.frequency.value = e.freq * 1.5;
+        const g = this.quiet();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.15 * e.gain, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(bp).connect(g).connect(e.edge ? this.edge : this.mix.benchTension);
+        o.start(t);
+        o.stop(t + dur + 0.02);
+        break;
+      }
+      case 'tock':
+        this.burst(t, 'bandpass', wall ? 3000 : 5200, 2.5, 0.15 * e.gain, 0.025, e.edge ? this.edge : this.mix.benchTension);
+        break;
     }
   }
 }

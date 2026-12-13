@@ -26,6 +26,14 @@ export const BAR = STEP * STEPS_PER_BAR;
 export const WINDOW_BARS = 4;
 export const SECTION_BARS = 8;
 
+/** What the piece is, in words. A test holds the contract music apart from it. */
+export const TITLE_THEME = {
+  tonic: 'D',
+  mode: 'minor',
+  bpm: 60 / (STEP * 4),
+  instruments: ['drone', 'held chords', 'melody', 'tick'],
+} as const;
+
 export const MUSIC_LAYERS = ['musicDrone', 'musicPad', 'musicMelody', 'musicTick'] as const;
 export type MusicLayer = (typeof MUSIC_LAYERS)[number];
 
