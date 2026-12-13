@@ -77,12 +77,12 @@ const LAYERS: { name: MusicLayer; label: string }[] = [
 
 /** The layers of the contract music. They are heard with it playing, in whichever state is chosen. */
 const BENCH_LAYERS: { name: ContractLayer; label: string }[] = [
-  { name: 'benchBass', label: 'The sequenced bass. Its filter opens as the lock bit leaks' },
-  { name: 'benchKick', label: 'The kick. It only plays during a run' },
-  { name: 'benchClick', label: 'The clicks: hats and rims' },
-  { name: 'benchLead', label: 'The plucked lead and its echo' },
-  { name: 'benchTension', label: 'The tension: sixteenths and a blip on one note, rising as the lock bit leaks' },
-  { name: 'benchResolve', label: 'The ending: the lead runs up the home chord on a win, the bass falls away on a failure' },
+  { name: 'benchDrone', label: 'The low drone. Its filter opens as the lock bit leaks' },
+  { name: 'benchPad', label: 'The chords under the melody. A run adds a higher tone to each' },
+  { name: 'benchMelody', label: 'The melody and its echo' },
+  { name: 'benchPulse', label: 'The pulse: two ticks a bar, and four during a run' },
+  { name: 'benchTension', label: 'The pulse dividing as the lock bit leaks: eighths, then sixteenths and a thin held tone' },
+  { name: 'benchResolve', label: 'The ending: the melody climbs the home chord on a win, a low note falls away on a failure' },
 ];
 const VARIANTS: { value: ContractVariant; label: string }[] = [
   { value: 'attack', label: 'Act 1' },
@@ -279,9 +279,10 @@ export function Mixer() {
 
         <h2 className="sheet-h">Contract music</h2>
         <p className="manual-count">
-          Pick a variant and a state, then set each layer while it plays. Planning is the track at its lightest, and Running is all of it.
-          Running follows the lock bit: move the slider to hear the music tighten as the bit gets close to flipping and let go when a refresh
-          fills it back up. Win and Fail play the ending from a run, and the planning version comes back by itself.
+          Pick a variant and a state, then set each layer while it plays. Planning is the piece at its sparsest, and Running fills it in.
+          Running follows the lock bit: move the slider to hear the pulse divide, the tick climb and the filters open as the bit gets close to
+          flipping, and all of it let go when a refresh fills it back up. It gets tighter, not louder. Win and Fail play the ending from a
+          run, and the planning version comes back by itself.
         </p>
         <div className="mixer-music" role="group" aria-label="Contract music variant">
           {VARIANTS.map((v) => (

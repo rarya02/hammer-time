@@ -26,7 +26,7 @@ export const BAR = STEP * STEPS_PER_BAR;
 export const WINDOW_BARS = 4;
 export const SECTION_BARS = 8;
 
-/** What the piece is, in words. A test holds the contract music apart from it. */
+/** What the piece is, in words. A test holds the contract music against it. */
 export const TITLE_THEME = {
   tonic: 'D',
   mode: 'minor',
@@ -199,6 +199,11 @@ function phrases(sectionNumber: number): Phrase[] {
     if (speaks) last = motif;
     return { chord, motif: speaks ? motif : -1, shift };
   });
+}
+
+/** Every phrase the melody can play, as frequencies in order. For tests that compare melodies. */
+export function titlePhrases(): number[][] {
+  return Object.values(MOTIFS).flatMap((pool) => pool.map((motif) => motif.map(([, degree]) => degreeFreq(degree))));
 }
 
 /** Everything that starts in one bar. Times are seconds from the start of the bar. */

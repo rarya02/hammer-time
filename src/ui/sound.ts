@@ -40,10 +40,10 @@ export const MIX = {
   musicPad: 1,
   musicMelody: 1,
   musicTick: 1,
-  benchBass: 1,
-  benchKick: 1,
-  benchClick: 1,
-  benchLead: 1,
+  benchDrone: 1,
+  benchPad: 1,
+  benchMelody: 1,
+  benchPulse: 1,
   benchTension: 1,
   benchResolve: 1,
 };
@@ -87,8 +87,34 @@ const OPEN_CUTOFF = 16000;
 const CONTRACT_LEVEL = 0.7;
 /** How far ahead of the clock bars are scheduled. Long enough to ride out a throttled timer. */
 const MUSIC_AHEAD = 1.2;
-/** One piece fades out as the other fades in. Both use this time constant: about two seconds end to end. */
-const CROSSFADE = 0.55;
+/** Seconds for one piece to hand over to the other. */
+export const CROSSFADE = 2.4;
+/** How quickly a piece moves between its own levels: the theme and its bed, the phases of a contract. A time constant. */
+const GLIDE = 0.55;
+const FADE_POINTS = 65;
+/** How quickly the run's grip on the contract music follows the lock bit. A time constant. */
+const GLIDE_PRESSURE = 0.2;
+
+/**
+ * The shape of a crossfade, as gains over its length. It is equal power: the
+ * piece coming in follows a sine and the one going out a cosine, so the
+ * squares of the two always add up to one and the pair is as loud half way
+ * as at either end. A piece cut off part way through its own fade in goes
+ * out from wherever it had got to.
+ */
+export function fadeCurve(direction: 'in' | 'out', from = 1, points = FADE_POINTS): Float32Array {
+  const curve = new Float32Array(points);
+  for (let i = 0; i < points; i++) {
+    const angle = (i / (points - 1)) * (Math.PI / 2);
+    curve[i] = direction === 'in' ? Math.sin(angle) : from * Math.cos(angle);
+  }
+  return curve;
+}
+
+/** How far a fade in has got, as a gain, `elapsed` seconds after it began. */
+export function fadeReached(elapsed: number): number {
+  return Math.sin(Math.max(0, Math.min(1, elapsed / CROSSFADE)) * (Math.PI / 2));
+}
 
 let musicWanted: MusicState = 'off';
 let musicVolume = 0.7;
@@ -96,16 +122,25 @@ let musicSolo: AnyMusicLayer | null = null;
 let contractWanted: { variant: ContractVariant; phase: ContractPhase } = { variant: 'attack', phase: 'planning' };
 let contractIntensity = 0;
 
-/** A piece of music on its way to the speakers: its player, a filter and a fader of its own. */
+/**
+ * A piece of music on its way to the speakers: its player, a filter, its
+ * level for the screen it is on, and the fader that brings it in and takes
+ * it out.
+ */
 interface Deck<P> {
   player: P;
   filter: BiquadFilterNode;
   state: GainNode;
+  fade: GainNode;
+  /** When its fade in began, on the audio clock. */
+  fadeAt: number;
   timer: number;
 }
 /** What both pieces share: the duck under loud effects, and the music volume. */
 let musicBus: { duck: GainNode; vol: GainNode } | null = null;
 let theme: Deck<MusicPlayer> | null = null;
+/** Until when, on the audio clock, a piece that was taken off is still on its way out. */
+let fadingUntil = 0;
 let bench: (Deck<ContractPlayer> & { phase: ContractPhase | null; settled: boolean; back: number }) | null = null;
 
 const isMusicLayer = (name: string): name is MusicLayer => (MUSIC_LAYERS as readonly string[]).includes(name);
@@ -407,7 +442,7 @@ function syncMusic(): void {
       if (theme && ctx) {
         const t = ctx.currentTime;
         const bed = musicWanted === 'bed';
-        theme.state.gain.setTargetAtTime(bed ? BED_LEVEL : 1, t, CROSSFADE);
+        theme.state.gain.setTargetAtTime(bed ? BED_LEVEL : 1, t, GLIDE);
         theme.filter.frequency.setTargetAtTime(bed ? BED_CUTOFF : OPEN_CUTOFF, t, 0.4);
         for (const layer of MUSIC_LAYERS) {
           const want = musicSolo ? (layer === musicSolo ? 1 : 0) : bed ? BED[layer] : 1;
@@ -448,14 +483,16 @@ function startTheme(): void {
   const ac = ctx;
   const levels = Object.fromEntries(MUSIC_LAYERS.map((l) => [l, mix[l]])) as Record<MusicLayer, number>;
   const player = new MusicPlayer(ac, noise, levels);
+  const under = crossing(ac) ? CROSSFADE : 0;
   const filter = ac.createBiquadFilter();
   filter.type = 'lowpass';
   filter.Q.value = 0.5;
   filter.frequency.value = musicWanted === 'bed' ? BED_CUTOFF : OPEN_CUTOFF;
   const state = ac.createGain();
-  state.gain.value = 0;
-  player.out.connect(filter).connect(state).connect(out.duck);
-  player.start(ac.currentTime + 0.12);
+  state.gain.value = musicWanted === 'bed' ? BED_LEVEL : 1;
+  const { fade, fadeAt } = fadeIn(ac);
+  player.out.connect(filter).connect(state).connect(fade).connect(out.duck);
+  player.start(ac.currentTime + 0.12, under);
   player.schedule(ac.currentTime + MUSIC_AHEAD);
   const timer = window.setInterval(() => {
     try {
@@ -464,7 +501,31 @@ function startTheme(): void {
       // ignore
     }
   }, 200);
-  theme = { player, filter, state, timer };
+  theme = { player, filter, state, fade, fadeAt, timer };
+}
+
+/**
+ * Whether a piece that starts now starts over another: one still playing, or
+ * one on its way out. If so its drone is up from the first moment and the
+ * fader alone brings it in, so the two cross at equal power. A piece that
+ * starts out of silence keeps its own slow opening.
+ */
+function crossing(ac: AudioContext): boolean {
+  return theme !== null || bench !== null || ac.currentTime < fadingUntil;
+}
+
+/** A fader for a piece that is starting: silent now, and all the way in after the crossfade. */
+function fadeIn(ac: AudioContext): { fade: GainNode; fadeAt: number } {
+  const fade = ac.createGain();
+  fade.gain.value = 0;
+  const fadeAt = ac.currentTime;
+  try {
+    fade.gain.setValueCurveAtTime(fadeCurve('in'), fadeAt, CROSSFADE);
+  } catch {
+    // A browser that will not take the curve still gets a fade, of the plainer kind.
+    fade.gain.setTargetAtTime(1, fadeAt, CROSSFADE / 4);
+  }
+  return { fade, fadeAt };
 }
 
 function startBench(): void {
@@ -473,14 +534,16 @@ function startBench(): void {
   const ac = ctx;
   const levels = Object.fromEntries(CONTRACT_LAYERS.map((l) => [l, mix[l]])) as Record<ContractLayer, number>;
   const player = new ContractPlayer(ac, noise, levels, contractWanted.variant);
+  const under = crossing(ac) ? CROSSFADE : 0;
   const filter = ac.createBiquadFilter();
   filter.type = 'lowpass';
   filter.Q.value = 0.5;
-  filter.frequency.value = 5000;
+  filter.frequency.value = contractMix('planning', 0, contractWanted.variant).cutoff;
   const state = ac.createGain();
   state.gain.value = 0;
-  player.out.connect(filter).connect(state).connect(out.duck);
-  player.start(ac.currentTime + 0.12);
+  const { fade, fadeAt } = fadeIn(ac);
+  player.out.connect(filter).connect(state).connect(fade).connect(out.duck);
+  player.start(ac.currentTime + 0.12, under);
   player.schedule(ac.currentTime + MUSIC_AHEAD);
   const timer = window.setInterval(() => {
     try {
@@ -489,7 +552,7 @@ function startBench(): void {
       // ignore
     }
   }, 200);
-  bench = { player, filter, state, timer, phase: null, settled: false, back: 0 };
+  bench = { player, filter, state, fade, fadeAt, timer, phase: null, settled: false, back: 0 };
 }
 
 /** Put the contract music where the run is: its phase, and how close the lock bit is to flipping. */
@@ -500,7 +563,7 @@ function applyBench(): void {
     const { variant, phase } = contractWanted;
     const t = ctx.currentTime;
     const changed = b.phase !== phase;
-    // The first mix after the deck starts is its fade in.
+    // The first mix after the deck starts is set at once: its fader is what brings it in.
     const first = b.phase === null;
     if (changed) {
       window.clearTimeout(b.back);
@@ -521,13 +584,16 @@ function applyBench(): void {
     const m = contractMix(over && b.settled ? 'planning' : phase, contractIntensity, variant);
     // A phase change is a move of the whole mix. A change of tension alone is quicker, and quickest when it lets go.
     const fade = changed ? (phase === 'failed' ? 0.08 : 0.35) : over && b.settled ? 0.9 : 0.22;
-    b.state.gain.setTargetAtTime(CONTRACT_LEVEL * m.level, t, first ? CROSSFADE : changed ? Math.max(fade, 0.2) : 0.3);
-    b.filter.frequency.setTargetAtTime(m.cutoff, t, 0.4);
+    if (first) b.state.gain.setValueAtTime(CONTRACT_LEVEL * m.level, t);
+    else b.state.gain.setTargetAtTime(CONTRACT_LEVEL * m.level, t, changed ? Math.max(fade, 0.2) : 0.3);
+    b.filter.frequency.setTargetAtTime(m.cutoff, t, first ? 0.01 : 0.4);
     for (const layer of CONTRACT_LAYERS) {
       const want = musicSolo ? (layer === musicSolo ? 1 : 0) : m.layers[layer];
-      b.player.setMode(layer, want, fade);
+      b.player.setMode(layer, want, first ? 0.01 : fade);
     }
-    b.player.setPressure(m.run, musicSolo === 'benchTension' ? Math.max(m.edge, contractIntensity) : m.edge, m.bright);
+    // Heard alone in the mixer, the tension opens with the slider and not only near the flip.
+    const alone = musicSolo === 'benchTension';
+    b.player.setPressure({ run: m.run, tight: alone ? Math.max(m.tight, contractIntensity) : m.tight, edge: alone ? Math.max(m.edge, contractIntensity) : m.edge, bright: m.bright }, first ? 0.01 : GLIDE_PRESSURE);
   } catch {
     // ignore
   }
@@ -538,18 +604,26 @@ function fadeOut(deck: Deck<MusicPlayer | ContractPlayer>): void {
   try {
     window.clearInterval(deck.timer);
     const t = ctx.currentTime;
-    deck.state.gain.cancelScheduledValues(t);
-    deck.state.gain.setTargetAtTime(0, t, CROSSFADE);
-    deck.player.stop(t + CROSSFADE * 5);
+    const g = deck.fade.gain;
+    // Out from wherever its own fade in had got to, on the other half of the same curve.
+    const reached = fadeReached(t - deck.fadeAt);
+    g.cancelScheduledValues(t);
+    try {
+      g.setValueCurveAtTime(fadeCurve('out', reached), t, CROSSFADE);
+    } catch {
+      g.setTargetAtTime(0, t, CROSSFADE / 4);
+    }
+    fadingUntil = t + CROSSFADE;
+    deck.player.stop(t + CROSSFADE + 0.3);
     window.setTimeout(
       () => {
         try {
-          deck.state.disconnect();
+          deck.fade.disconnect();
         } catch {
           // ignore
         }
       },
-      CROSSFADE * 5000 + 300,
+      CROSSFADE * 1000 + 600,
     );
   } catch {
     // ignore
