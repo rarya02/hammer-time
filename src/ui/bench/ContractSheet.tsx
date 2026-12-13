@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { VENDOR, type ChipInfo } from '../../game/story';
-import { prefersReducedMotion } from '../motion';
+import { prefersReducedMotion, shakeAllowed } from '../motion';
 import { sfx } from '../sound';
 
 /** The manual's running head. The vendor calls the bug theoretical. The handler has a pencil. */
@@ -48,6 +48,54 @@ export function ContractSlip({ title, chip, goal, best }: SlipProps) {
         )}
       </p>
     </div>
+  );
+}
+
+/** Where Next leads from a result: the next contract, or the report that closes an act. */
+export interface NextStep {
+  label: string;
+  /** False while the next contract is still sealed. */
+  open: boolean;
+  go: () => void;
+}
+
+interface ActionsProps {
+  next: NextStep;
+  onRetry: () => void;
+  /** Which of the two is the obvious thing to do: move on after a win, try again after a failure. */
+  lead: 'next' | 'retry';
+  /** Anything this result offers on top, such as conceding. */
+  children?: ReactNode;
+}
+
+/** What every result sheet offers, in the same words every time: Next contract, Retry, Campaign map. */
+export function SheetActions({ next, onRetry, lead, children }: ActionsProps) {
+  const nextKey = (
+    <button
+      key="next"
+      type="button"
+      className={`key ${lead === 'next' ? 'primary' : ''}`}
+      disabled={!next.open}
+      onClick={next.go}
+      title={next.open ? undefined : 'Sealed until this contract is closed.'}
+    >
+      {next.label}
+      {!next.open && <span className="visually-hidden"> (sealed until this contract is closed)</span>}
+    </button>
+  );
+  const retryKey = (
+    <button key="retry" type="button" className={`key ${lead === 'retry' ? 'primary' : ''}`} onClick={onRetry}>
+      Retry
+    </button>
+  );
+  return (
+    <>
+      {lead === 'next' ? [nextKey, retryKey] : [retryKey, nextKey]}
+      {children}
+      <a className="key" href="#/bench">
+        Campaign map
+      </a>
+    </>
   );
 }
 
@@ -101,7 +149,7 @@ export function ResultSheet({ tone, stamp, status, label, chip, facts, stars, re
     const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, quick ? Math.min(ms, 60) : delay + ms));
     at(STAMP_AT, () => {
       sfx.stamp();
-      if (!quick) ref.current?.classList.add('thud');
+      if (shakeAllowed()) ref.current?.classList.add('thud');
     });
     if (tone === 'bad') at(STAMP_AT + 260, () => sfx.fail());
     let landed = 0;

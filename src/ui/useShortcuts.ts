@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { LAYER_NOTE, escapeTakenAbove } from './escape';
 
 export type ShortcutMap = Partial<Record<string, () => void>>;
 
@@ -26,7 +27,7 @@ export function useShortcuts(map: ShortcutMap, enabled = true): void {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
       // A dialog (the Field Manual, How to play) owns the keyboard while it is open,
       // Escape above all: the browser closes it, and nothing behind it should react.
-      if (e.target instanceof Element && e.target.closest('dialog')) return;
+      if (escapeTakenAbove(LAYER_NOTE) || (e.target instanceof Element && e.target.closest('dialog'))) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       // Enter on a focused link or control is that control's own.
       if (key === 'Enter' && e.target instanceof Element && e.target.closest('a, button, input, select, textarea, summary')) return;

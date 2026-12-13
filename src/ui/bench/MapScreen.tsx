@@ -4,29 +4,16 @@ import { CHIPS, HANDLER, LAB, VENDOR, mapLine } from '../../game/story';
 import { ATTACK_LEVELS, DEFEND_LEVELS, type Level } from '../../levels';
 import { pct } from '../format';
 import { useGame } from '../game';
-import type { Progress } from '../progress';
+import { CONTRACTS, SANDBOX_AFTER, isUnlocked, sandboxUnlocked } from '../unlock';
 import { BenchBackdrop } from './BenchFrame';
 import { CommendationBoard } from './Commendations';
-import { SoundSettings } from './Mixer';
 import { ShareButton } from './ShareButton';
 import { Face } from './Intercom';
 
-/** The sandbox opens once this many attack contracts are closed. */
-export const SANDBOX_AFTER = 3;
+export { SANDBOX_AFTER, isUnlocked, sandboxUnlocked };
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
-const ALL: Level[] = [...ATTACK_LEVELS, ...DEFEND_LEVELS];
-
-/** A chip is open once the one before it on the bench is closed. Conceding The Wall counts. */
-export function isUnlocked(levelId: string, progress: Progress, unlockAll: boolean): boolean {
-  const i = ALL.findIndex((l) => l.id === levelId);
-  if (i <= 0 || unlockAll) return true;
-  return !!progress[ALL[i - 1].id]?.completed;
-}
-
-export function sandboxUnlocked(progress: Progress, unlockAll: boolean): boolean {
-  return unlockAll || ATTACK_LEVELS.slice(0, SANDBOX_AFTER).every((l) => progress[l.id]?.completed);
-}
+const ALL = CONTRACTS;
 
 function Stars({ n }: { n: number }) {
   return (
@@ -115,9 +102,17 @@ export function MapScreen() {
         Skip to content
       </a>
       <header className="bench-top">
-        <a className="plate" href="#/">
-          Hammer Time
-        </a>
+        <nav className="page-nav" aria-label="Navigation">
+          <a className="dymo back" href="#/">
+            <span aria-hidden="true">{'◂'}</span> Title
+          </a>
+          <button type="button" className="dymo" onClick={game.openSettings} aria-haspopup="dialog">
+            Settings
+          </button>
+          <a className="dymo" href="#/manual">
+            Manual
+          </a>
+        </nav>
         <div className="paper slip">
           <p className="slip-title">
             <b>The bench</b> {LAB.full} / contracts
@@ -127,8 +122,8 @@ export function MapScreen() {
           </p>
         </div>
         <div className="bench-top-right">
-          <a className="dymo" href="#/manual">
-            Manual
+          <a className="plate" href="#/">
+            Hammer Time
           </a>
         </div>
       </header>
@@ -183,7 +178,7 @@ export function MapScreen() {
           <CommendationBoard earned={settings.achievements} />
         </section>
 
-        <section className="map-side" aria-label="Sandbox and settings">
+        <section className="map-side" aria-label="Sandbox and sharing">
           <div className={`map-chip sandbox ${sandbox ? 'open' : 'locked'}`}>
             {sandbox ? (
               <a href="#/sandbox">
@@ -216,23 +211,10 @@ export function MapScreen() {
             <ShareButton text={shareText(progress, 'Hammer Time, in progress')} className="key small" />
           </div>
           <div className="map-settings">
-            <SoundSettings />
-            <p className="map-links">
-              <a href="#/mixer">Tune the mix</a>
-            </p>
-          </div>
-          <div className="map-settings">
-            <button type="button" className="toggle" role="switch" aria-checked={settings.unlockAll} onClick={() => game.change({ unlockAll: !settings.unlockAll })}>
-              <span className="engrave">Unlock everything</span>
-              <span className="toggle-track" aria-hidden="true">
-                <i />
-              </span>
-              <span className="state">{settings.unlockAll ? 'on' : 'off'}</span>
+            <p className="map-settings-note">Sound, display and game options are all in one place.</p>
+            <button type="button" className="keybtn" onClick={game.openSettings} aria-haspopup="dialog">
+              Settings
             </button>
-            <p className="map-links">
-              <a href="#/how-real">How real is this?</a>
-              <a href="https://github.com/rarya02/hammer-time">Source</a>
-            </p>
           </div>
         </section>
       </main>

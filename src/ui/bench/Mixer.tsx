@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
+import type { ContractLayer, ContractPhase, ContractVariant } from '../contractMusic';
 import type { MusicLayer } from '../music';
 import {
   MIX,
   getMix,
   playBlip,
+  setContractIntensity,
+  setContractMusic,
   setMix,
   setMusic,
   sfx,
@@ -11,6 +14,7 @@ import {
   startAmbient,
   stopAmbient,
   unlockAudio,
+  type AnyMusicLayer,
   type MusicState,
   type SoundName,
 } from '../sound';
@@ -65,6 +69,27 @@ const LAYERS: { name: MusicLayer; label: string }[] = [
   { name: 'musicTick', label: 'The tick, and the sweep that closes each window' },
 ];
 
+/** The layers of the contract music. They are heard with it playing, in whichever state is chosen. */
+const BENCH_LAYERS: { name: ContractLayer; label: string }[] = [
+  { name: 'benchPad', label: 'The chords and the low note under them' },
+  { name: 'benchPulse', label: 'The plucked notes of the planning bed' },
+  { name: 'benchBass', label: 'The bass line that comes in with a run' },
+  { name: 'benchTension', label: 'The tension: held notes and a clock, rising as the lock bit leaks' },
+  { name: 'benchResolve', label: 'The ending: a resolution on a win, a falling note on a failure' },
+];
+const VARIANTS: { value: ContractVariant; label: string }[] = [
+  { value: 'attack', label: 'Act 1' },
+  { value: 'defend', label: 'Act 2' },
+  { value: 'wall', label: 'The Wall' },
+];
+const PHASES: { value: ContractPhase; label: string }[] = [
+  { value: 'planning', label: 'Planning' },
+  { value: 'running', label: 'Running' },
+  { value: 'paused', label: 'Paused' },
+  { value: 'won', label: 'Win' },
+  { value: 'failed', label: 'Fail' },
+];
+
 /**
  * A page for tuning the mix by ear: play each sound, set its level, then
  * copy the table into MIX in src/ui/sound.ts. Levels set here are also
@@ -75,17 +100,33 @@ export function Mixer() {
   const [, redraw] = useState(0);
   // The music is silent on this page until asked for, so the effects can be judged alone.
   const [playing, setPlaying] = useState<MusicState>('off');
-  const [solo, setSolo] = useState<MusicLayer | null>(null);
+  const [solo, setSolo] = useState<AnyMusicLayer | null>(null);
+  const [variant, setVariant] = useState<ContractVariant>('attack');
+  const [phase, setPhase] = useState<ContractPhase>('planning');
+  const [intensity, setIntensity] = useState(0.5);
   const play = (state: MusicState) => {
     unlockAudio();
     setMusic(state);
     setPlaying(state);
   };
-  const toggleSolo = (layer: MusicLayer) => {
+  const toggleSolo = (layer: AnyMusicLayer, piece: MusicState) => {
     const next = solo === layer ? null : layer;
     soloMusic(next);
     setSolo(next);
-    if (next && playing === 'off') play('full');
+    // A layer is heard with its own piece playing.
+    if (next && (piece === 'contract') !== (playing === 'contract')) play(piece);
+    else if (next && playing === 'off') play(piece);
+  };
+  /** Play the contract music in one state. A win or a failure is heard from a run, so it starts from one. */
+  const playContract = (v: ContractVariant, p: ContractPhase, x = intensity) => {
+    setVariant(v);
+    setPhase(p);
+    if ((p === 'won' || p === 'failed') && (playing !== 'contract' || phase === p || v !== variant)) {
+      setContractMusic(v, 'running');
+      window.setTimeout(() => setContractMusic(v, p), playing === 'contract' && v === variant ? 60 : 2600);
+    } else setContractMusic(v, p);
+    setContractIntensity(x);
+    play('contract');
   };
   useEffect(
     () => () => {
@@ -112,7 +153,13 @@ export function Mixer() {
           at. Levels set here are also remembered in this browser.
         </p>
 
-        <SoundSettings />
+        <p className="manual-count">
+          The overall volume, the music volume and the effects volume are in{' '}
+          <button type="button" className="linklike" onClick={game.openSettings}>
+            Settings
+          </button>
+          .
+        </p>
 
         <table className="mixer-table">
           <caption className="visually-hidden">Level of each sound</caption>
@@ -157,14 +204,14 @@ export function Mixer() {
         <h2 className="sheet-h">Music</h2>
         <p className="manual-count">
           Start the theme, then set each layer while it plays. Solo plays one layer alone. The level bed is what is left of the theme while a chip
-          is on the bench: no tick, less melody, everything duller and quieter. The overall music level is the Music slider above.
+          is being read: no tick, less melody, everything duller and quieter. The overall music level is the Music slider in Settings.
         </p>
         <div className="mixer-music" role="group" aria-label="Play the music">
           <button type="button" className="key small" aria-pressed={playing === 'full'} onClick={() => play('full')}>
             Play the theme
           </button>
           <button type="button" className="key small" aria-pressed={playing === 'bed'} onClick={() => play('bed')}>
-            Play the level bed
+            Play the page bed
           </button>
           <button type="button" className="key small" aria-pressed={playing === 'off'} onClick={() => play('off')}>
             Stop
@@ -194,7 +241,84 @@ export function Mixer() {
                 </td>
                 <td className="mixer-val">{current[l.name].toFixed(2)}</td>
                 <td>
-                  <button type="button" className="key small" aria-pressed={solo === l.name} onClick={() => toggleSolo(l.name)}>
+                  <button type="button" className="key small" aria-pressed={solo === l.name} onClick={() => toggleSolo(l.name, 'full')}>
+                    Solo
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2 className="sheet-h">Contract music</h2>
+        <p className="manual-count">
+          Pick a variant and a state, then set each layer while it plays. Running follows the lock bit: move the slider to hear the music tighten
+          as the bit gets close to flipping and let go when a refresh fills it back up. Win and Fail play the ending from a run, and the
+          planning bed comes back by itself.
+        </p>
+        <div className="mixer-music" role="group" aria-label="Contract music variant">
+          {VARIANTS.map((v) => (
+            <button key={v.value} type="button" className="key small" aria-pressed={playing === 'contract' && variant === v.value} onClick={() => playContract(v.value, phase)}>
+              {v.label}
+            </button>
+          ))}
+        </div>
+        <div className="mixer-music" role="group" aria-label="Contract music state">
+          {PHASES.map((p) => (
+            <button key={p.value} type="button" className="key small" aria-pressed={playing === 'contract' && phase === p.value} onClick={() => playContract(variant, p.value)}>
+              {p.label}
+            </button>
+          ))}
+          <button type="button" className="key small" aria-pressed={playing === 'off'} onClick={() => play('off')}>
+            Stop the contract music
+          </button>
+        </div>
+        <div className="fader mixer-intensity">
+          <label className="engrave" htmlFor="mix-intensity">
+            Lock bit leaked
+          </label>
+          <input
+            id="mix-intensity"
+            type="range"
+            min={0}
+            max={1}
+            step={0.02}
+            value={intensity}
+            aria-valuetext={`${Math.round(intensity * 100)} percent of the way to the flip`}
+            onChange={(e) => {
+              const x = Number(e.target.value);
+              setIntensity(x);
+              setContractIntensity(x);
+              if (playing !== 'contract' || phase !== 'running') playContract(variant, 'running', x);
+            }}
+          />
+          <output htmlFor="mix-intensity">{Math.round(intensity * 100)}%</output>
+        </div>
+        <table className="mixer-table">
+          <caption className="visually-hidden">Level of each layer of the contract music</caption>
+          <tbody>
+            {BENCH_LAYERS.map((l) => (
+              <tr key={l.name}>
+                <th scope="row">
+                  <code>{l.name}</code>
+                  <span>{l.label}</span>
+                </th>
+                <td>
+                  <input
+                    id={`mix-${l.name}`}
+                    type="range"
+                    min={0}
+                    max={2}
+                    step={0.05}
+                    value={current[l.name]}
+                    aria-label={`${l.name} level`}
+                    aria-valuetext={`${Math.round(current[l.name] * 100)} percent`}
+                    onChange={(e) => changed(l.name, Number(e.target.value))}
+                  />
+                </td>
+                <td className="mixer-val">{current[l.name].toFixed(2)}</td>
+                <td>
+                  <button type="button" className="key small" aria-pressed={solo === l.name} onClick={() => toggleSolo(l.name, 'contract')}>
                     Solo
                   </button>
                 </td>
@@ -220,62 +344,5 @@ export function Mixer() {
         <pre className="mixer-code">{table}</pre>
       </div>
     </article>
-  );
-}
-
-/** Master volume, music volume and the hum switch. Used on the map and on the mixer page. */
-export function SoundSettings() {
-  const game = useGame();
-  const { settings } = game;
-  return (
-    <div className="sound-settings">
-      <div className="fader">
-        <label className="engrave" htmlFor="volume">
-          Volume
-        </label>
-        <input
-          id="volume"
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={settings.volume}
-          aria-valuetext={`${Math.round(settings.volume * 100)} percent`}
-          onChange={(e) => game.change({ volume: Number(e.target.value) })}
-          onPointerUp={() => sfx.click()}
-        />
-        <output htmlFor="volume">{Math.round(settings.volume * 100)}%</output>
-      </div>
-      <div className="fader">
-        <label className="engrave" htmlFor="music-volume">
-          Music
-        </label>
-        <input
-          id="music-volume"
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={settings.music}
-          aria-valuetext={settings.music === 0 ? 'off' : `${Math.round(settings.music * 100)} percent`}
-          onChange={(e) => game.change({ music: Number(e.target.value) })}
-        />
-        <output htmlFor="music-volume">{settings.music === 0 ? 'off' : `${Math.round(settings.music * 100)}%`}</output>
-      </div>
-      <button type="button" className="toggle" role="switch" aria-checked={settings.hum} onClick={() => game.change({ hum: !settings.hum })}>
-        <span className="engrave">Bench hum</span>
-        <span className="toggle-track" aria-hidden="true">
-          <i />
-        </span>
-        <span className="state">{settings.hum ? 'on' : 'off'}</span>
-      </button>
-      <button type="button" className="toggle" role="switch" aria-checked={!settings.muted} onClick={game.toggleSound}>
-        <span className="engrave">Sound</span>
-        <span className="toggle-track" aria-hidden="true">
-          <i />
-        </span>
-        <span className="state">{settings.muted ? 'off' : 'on'}</span>
-      </button>
-    </div>
   );
 }

@@ -38,6 +38,8 @@ export function SandboxBench() {
     if (c.target?.row !== row || c.target?.col !== col) c.watch({ row, col });
   }, [c, row, col]);
   const boot = useBoot();
+  // A run starts at the speed chosen in settings.
+  useEffect(() => c.setSpeed(game.settings.speed), [c, game.settings.speed]);
   const allRows = useMemo(() => Array.from({ length: config.rows }, (_, r) => r), [config.rows]);
 
   useEffect(() => {
@@ -91,6 +93,8 @@ export function SandboxBench() {
     <BenchFrame
       className={`${on(BOOT_DONE) ? 'booted' : 'booting'} ${live ? 'is-live' : ''}`}
       mainClass="with-bay defended"
+      controller={c}
+      onRestart={() => c.reset()}
       slip={<ContractSlip title="Sandbox: free play" chip={SANDBOX_CHIP} goal="Every row is yours. Changing a parameter resets the run." />}
     >
       <Announcer controller={c} />

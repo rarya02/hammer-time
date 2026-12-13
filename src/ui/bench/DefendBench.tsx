@@ -8,13 +8,13 @@ import { Announcer } from '../Announcer';
 import { DefenseControls } from '../DefenseControls';
 import { describeDefense, pct } from '../format';
 import { useGame } from '../game';
-import { prefersReducedMotion } from '../motion';
+import { useReducedMotion } from '../motion';
 import { sfx } from '../sound';
 import { useController } from '../useController';
 import { useShortcuts } from '../useShortcuts';
 import { BenchFrame } from './BenchFrame';
 import { BOOT_DONE, Board, useBoot } from './Board';
-import { ContractSlip, ResultSheet } from './ContractSheet';
+import { ContractSlip, ResultSheet, SheetActions, type NextStep } from './ContractSheet';
 import { Deck } from './Deck';
 import { DefenseTable, DefenseUnit } from './DefenseUnit';
 import { Intercom, type Mood } from './Intercom';
@@ -26,10 +26,8 @@ import { useHints } from './useHints';
 interface Props {
   level: DefendLevel;
   number: number;
-  hasNext: boolean;
-  /** The last contract: its Next closes Act 2. */
-  last?: boolean;
-  onNext: () => void;
+  /** Where Next leads from a result. */
+  next: NextStep;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -41,7 +39,7 @@ type Result =
   | { kind: 'seeds'; verdict: DefenseVerdict };
 
 /** An Act 2 contract on the bench: a scripted attacker hammers the chip, and the player picks and tunes its defense. */
-export function DefendBench({ level, number, hasNext, last = false, onNext }: Props) {
+export function DefendBench({ level, number, next }: Props) {
   const game = useGame();
   const progress = game.progress[level.id];
   const [spec, setSpec] = useState<DefenseSpec>(level.startDefense);
@@ -51,10 +49,12 @@ export function DefendBench({ level, number, hasNext, last = false, onNext }: Pr
     { budget: level.tickBudget, target: level.target, lockedPattern: level.attackPattern, stopOnAnyFlip: true },
     level.id,
   );
-  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const reduced = useReducedMotion();
   const boot = useBoot();
   const [result, setResult] = useState<Result>({ kind: 'none' });
   const lastFlip = useRef(-1);
+  // A run starts at the speed chosen in settings.
+  useEffect(() => c.setSpeed(game.settings.speed), [c, game.settings.speed]);
   const hintsUsedRef = useRef(false);
   const chip = chipFor(level.id);
   const brief = briefFor(level.id);
@@ -171,18 +171,7 @@ export function DefendBench({ level, number, hasNext, last = false, onNext }: Pr
         }
         debrief={level.debrief}
         note={brief.win}
-        actions={
-          <>
-            {hasNext && (
-              <button type="button" className="key primary" onClick={onNext}>
-                {last ? 'Close Act 2' : 'Next contract'}
-              </button>
-            )}
-            <button type="button" className={`key ${hasNext ? '' : 'primary'}`} onClick={retry}>
-              {v.stars === 3 ? 'Run it again' : 'Defend for less'}
-            </button>
-          </>
-        }
+        actions={<SheetActions next={next} onRetry={retry} lead="next" />}
       />
     );
   } else if (result.kind === 'breach' || result.kind === 'seeds') {
@@ -216,11 +205,7 @@ export function DefendBench({ level, number, hasNext, last = false, onNext }: Pr
           </>
         }
         note={brief.fail}
-        actions={
-          <button type="button" className="key primary" onClick={retry}>
-            Adjust and retry
-          </button>
-        }
+        actions={<SheetActions next={next} onRetry={retry} lead="retry" />}
       />
     );
   }
@@ -230,6 +215,9 @@ export function DefendBench({ level, number, hasNext, last = false, onNext }: Pr
       className={`${on(BOOT_DONE) ? 'booted' : 'booting'} ${live ? 'is-live' : ''}`}
       mainClass="with-bay defended"
       levelId={level.id}
+      controller={c}
+      onRestart={retry}
+      result={held ? 'won' : result.kind !== 'none' ? 'failed' : null}
       slip={
         <ContractSlip
           title={`Contract ${pad2(number)}: ${level.title}`}

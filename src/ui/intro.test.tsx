@@ -13,7 +13,7 @@ import * as sound from './sound';
 
 vi.mock('./sound', async (original) => {
   const real = await original<typeof import('./sound')>();
-  return { ...real, unlockAudio: vi.fn(), setMusic: vi.fn(), setMusicVolume: vi.fn() };
+  return { ...real, unlockAudio: vi.fn(), setMusic: vi.fn(), setMusicVolume: vi.fn(), setContractMusic: vi.fn(), setContractIntensity: vi.fn() };
 });
 
 let reducedMotion = false;
@@ -192,21 +192,21 @@ describe('power-on gate', () => {
 });
 
 describe('music from screen to screen', () => {
-  it('plays in full on the title, the map, the reports and the intro, and drops to a bed on a level', async () => {
+  it('plays the theme on the title, the map, the reports and the intro, and hands over to the contract music on a level', async () => {
     save('settings', { muted: true, tutorialDone: true });
     save('progress', Object.fromEntries(['first-hammer', 'sandwich', 'faster-refresh', 'lucky-streak', 'table-flood', 'half-double', 'the-wall'].map((id) => [id, { completed: true }])));
     render(<App />);
     expect(lastMusic()).toBe('full');
     await go('#/attack/sandwich');
-    expect(lastMusic()).toBe('bed');
+    expect(lastMusic()).toBe('contract');
     await go('#/bench');
     expect(lastMusic()).toBe('full');
     await go('#/defend/hold-the-line');
-    expect(lastMusic()).toBe('bed');
+    expect(lastMusic()).toBe('contract');
     await go('#/act/1');
     expect(lastMusic()).toBe('full');
     await go('#/sandbox');
-    expect(lastMusic()).toBe('bed');
+    expect(lastMusic()).toBe('contract');
     await go('#/intro');
     expect(lastMusic()).toBe('full');
     // The mixer plays it only on request.
@@ -218,6 +218,7 @@ describe('music from screen to screen', () => {
     save('settings', { muted: true, tutorialDone: true });
     window.location.hash = '#/bench';
     render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
     expect(screen.getByLabelText('Volume')).toBeTruthy();
     expect(screen.getByRole('switch', { name: /Bench hum/ })).toBeTruthy();
     const music = screen.getByLabelText('Music') as HTMLInputElement;
@@ -228,20 +229,22 @@ describe('music from screen to screen', () => {
     expect(sound.setMusicVolume).toHaveBeenLastCalledWith(0.3);
     cleanup();
     render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
     expect((screen.getByLabelText('Music') as HTMLInputElement).value).toBe('0.3');
   });
 
-  it('has every layer on the mixer, with a way to hear the theme, the bed, and one layer alone', async () => {
+  it('has every theme layer on the mixer, with a way to hear the theme, the bed, and one layer alone', async () => {
     save('settings', { muted: true, tutorialDone: true });
     window.location.hash = '#/mixer';
     render(<App />);
     for (const layer of ['musicDrone', 'musicPad', 'musicMelody', 'musicTick']) {
       expect((screen.getByLabelText(`${layer} level`) as HTMLInputElement).type).toBe('range');
     }
-    expect(screen.getAllByRole('button', { name: 'Solo' })).toHaveLength(4);
+    // Four layers of the theme and five of the contract music.
+    expect(screen.getAllByRole('button', { name: 'Solo' })).toHaveLength(9);
     click('Play the theme');
     expect(lastMusic()).toBe('full');
-    click('Play the level bed');
+    click('Play the page bed');
     expect(lastMusic()).toBe('bed');
     click('Stop');
     expect(lastMusic()).toBe('off');

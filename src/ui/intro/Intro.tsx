@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { HammerRace, chaptersFor, handlerLines, type IntroBeat, type IntroChapter, type IntroPart } from '../../game/intro';
 import { BenchBackdrop } from '../bench/BenchFrame';
 import { Intercom } from '../bench/Intercom';
-import { coarsePointer, prefersReducedMotion } from '../motion';
+import { LAYER_GUIDE, useEscape } from '../escape';
+import { coarsePointer, useReducedMotion } from '../motion';
 import { sfx } from '../sound';
 import { SCENES, type Live, type Stage } from './scenes';
 
@@ -45,7 +46,7 @@ function stepsFor(part: IntroPart): Step[] {
 export function Intro({ part, handsOver, actOneClosed, onDone }: Props) {
   const steps = useMemo(() => stepsFor(part), [part]);
   const chapters = useMemo(() => chaptersFor(part), [part]);
-  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const reduced = useReducedMotion();
   const touch = useMemo(() => coarsePointer(), []);
   const [at, setAt] = useState(0);
   const step = steps[at];
@@ -120,14 +121,14 @@ export function Intro({ part, handsOver, actOneClosed, onDone }: Props) {
   const handlers = useRef({ move, press });
   handlers.current = { move, press };
 
+  // Escape skips. It is the top-most thing here, and nothing sits under it.
+  useEscape(() => state.current.onDone(), true, LAYER_GUIDE);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const onControl = e.target instanceof Element && e.target.closest('button, a') !== null;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        state.current.onDone();
-      } else if ((e.key === 'Enter' || e.key === ' ') && !onControl) {
+      if ((e.key === 'Enter' || e.key === ' ') && !onControl) {
         // On a focused button these already do what the button does.
         e.preventDefault();
         handlers.current.press();
@@ -275,7 +276,7 @@ interface CanvasProps {
 /** The picture for a beat. Decoration for assistive technology: the words beside it say what it shows. */
 function IntroCanvas({ beat, race, touch }: CanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     const canvas = ref.current;

@@ -52,7 +52,7 @@ export function ActEnd({ act }: { act: 1 | 2 }) {
               <h1 className="manual-title">Act {act} report</h1>
               <p>This report is not written yet. Close the last contract of Act {act} first.</p>
               <a className="key primary" href="#/bench">
-                Back to the bench
+                Campaign map
               </a>
             </div>
           </article>
@@ -73,9 +73,11 @@ export function ActEnd({ act }: { act: 1 | 2 }) {
         Skip to content
       </a>
       <header className="bench-top">
-        <a className="dymo back" href="#/bench">
-          <span aria-hidden="true">{'◂'}</span> Bench
-        </a>
+        <nav className="page-nav" aria-label="Back">
+          <a className="dymo back" href="#/bench">
+            <span aria-hidden="true">{'◂'}</span> Map
+          </a>
+        </nav>
         <div className="bench-top-right">
           <a className="plate" href="#/">
             Hammer Time
@@ -180,7 +182,7 @@ export function ActEnd({ act }: { act: 1 | 2 }) {
               )}
               <ShareButton text={shareText(progress, act === 1 ? 'Hammer Time, Act 1 closed' : 'Hammer Time, both acts closed')} />
               <a className="key" href="#/bench">
-                Back to the bench
+                Campaign map
               </a>
             </div>
           </div>

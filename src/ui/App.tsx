@@ -15,9 +15,11 @@ import { GameContext, type Game } from './game';
 import { HowReal } from './HowReal';
 import type { IntroPart } from '../game/intro';
 import { Intro } from './intro/Intro';
+import { setMotion } from './motion';
 import { loadProgress, recordResult, saveProgress, type LevelProgress, type Progress } from './progress';
-import { introPending, loadSettings, saveSettings, tutorialPending, type Settings } from './settings';
-import { playBlip, setHum, setMix, setMusic, setMusicVolume, setMuted, setVolume, unlockAudio, type MusicState, type SoundName } from './sound';
+import { SettingsDialog } from './SettingsDialog';
+import { introPending, loadSettings, saveSettings, tutorialPending, withoutProgress, type Settings } from './settings';
+import { playBlip, setEffectsVolume, setHum, setMix, setMusic, setMusicVolume, setMuted, setVolume, unlockAudio, type MusicState, type SoundName } from './sound';
 import { TitleScreen } from './TitleScreen';
 
 type Route =
@@ -34,17 +36,18 @@ type Route =
 
 /**
  * What the music does on each screen: the whole theme where the player is
- * choosing or reading a result, a quiet bed while a chip is on the bench or
- * a page is being read, and nothing on the mixer, which plays it on request.
+ * choosing or reading a result, the contract's own music while a chip is on
+ * the bench, a quiet bed of the theme while a page is being read, and
+ * nothing on the mixer, which plays it on request.
  */
 const MUSIC: Record<Route['kind'], MusicState> = {
   title: 'full',
   intro: 'full',
   bench: 'full',
   act: 'full',
-  attack: 'bed',
-  defend: 'bed',
-  sandbox: 'bed',
+  attack: 'contract',
+  defend: 'contract',
+  sandbox: 'contract',
   manual: 'bed',
   'how-real': 'bed',
   mixer: 'off',
@@ -97,22 +100,59 @@ function replaceHash(hash: string): void {
 
 const FIRST = ATTACK_LEVELS[0].id;
 
+/** Pages that are opened from somewhere and go back there: the manual, the sources, the mixer. */
+type PageKind = 'manual' | 'how-real' | 'mixer';
+const isPage = (kind: Route['kind']): kind is PageKind => kind === 'manual' || kind === 'how-real' || kind === 'mixer';
+
+/** What to call the way back to a screen. */
+function backTo(hash: string): { href: string; label: string } {
+  const labels: Record<Route['kind'], string> = {
+    title: 'Title',
+    bench: 'Map',
+    attack: 'Contract',
+    defend: 'Contract',
+    sandbox: 'Sandbox',
+    manual: 'Manual',
+    act: 'Report',
+    mixer: 'Mixer',
+    intro: 'Map',
+    'how-real': 'How real is this?',
+  };
+  const route = parseHash(hash);
+  return route.kind === 'intro' ? { href: '#/bench', label: 'Map' } : { href: hash || '#/', label: labels[route.kind] };
+}
+
 export function App() {
   const [route, setRoute] = useState<Route>(() => parseHash(currentHash()));
   const [progress, setProgress] = useState<Progress>(() => loadProgress());
-  const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  const [settings, setSettings] = useState<Settings>(() => {
+    const loaded = loadSettings();
+    // Before the first screen is drawn, so nothing starts moving that should not.
+    setMotion(loaded.motion, loaded.shake);
+    return loaded;
+  });
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Power: false until the first key, tap or click of this visit. Browsers allow no sound before it.
   const [powered, setPowered] = useState(false);
   const lastHash = useRef(currentHash());
   // Where the intro was opened from, so a replay ends where it began.
   const introFrom = useRef('#/');
+  // Where each page was opened from, so its way back leads there.
+  const pageFrom = useRef<Partial<Record<PageKind, string>>>({});
 
   useEffect(() => {
     const onHash = () => {
       const hash = currentHash();
       const next = parseHash(hash);
-      if (next.kind === 'intro' && parseHash(lastHash.current).kind !== 'intro') introFrom.current = lastHash.current || '#/';
+      const prevHash = lastHash.current || '#/';
+      const prev = parseHash(prevHash);
+      if (next.kind === 'intro' && prev.kind !== 'intro') introFrom.current = prevHash;
+      // Coming back to a page from something it opened (the intro, another page) is not opening it again.
+      const returning = (prev.kind === 'intro' && introFrom.current === (hash || '#/')) || (isPage(prev.kind) && pageFrom.current[prev.kind] === (hash || '#/'));
+      if (isPage(next.kind) && prev.kind !== next.kind && !returning) pageFrom.current[next.kind] = prevHash;
       lastHash.current = hash;
+      // Settings belong to the screen they were opened on.
+      setSettingsOpen(false);
       // Keep the same object when nothing changed, so focus is not pulled back to the top of the page.
       setRoute((prev) => (sameRoute(prev, next) ? prev : next));
       window.scrollTo({ top: 0 });
@@ -165,6 +205,8 @@ export function App() {
   useEffect(() => setVolume(settings.volume), [settings.volume]);
   useEffect(() => setHum(settings.hum), [settings.hum]);
   useEffect(() => setMusicVolume(settings.music), [settings.music]);
+  useEffect(() => setEffectsVolume(settings.effects), [settings.effects]);
+  useEffect(() => setMotion(settings.motion, settings.shake), [settings.motion, settings.shake]);
   useEffect(() => setMusic(MUSIC[route.kind]), [route.kind]);
   useEffect(() => {
     for (const [name, value] of Object.entries(settings.mix)) setMix(name as SoundName, value);
@@ -243,6 +285,20 @@ export function App() {
     });
   }, []);
 
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const resetProgress = useCallback(() => {
+    setProgress(() => {
+      saveProgress({});
+      return {};
+    });
+    setSettings((prev) => {
+      const next = withoutProgress(prev);
+      saveSettings(next);
+      return next;
+    });
+    setToasts([]);
+  }, []);
+
   const hasCleared = Object.values(progress).some((p) => p.completed);
   const tutorialOnOffer = tutorialPending(settings, hasCleared);
   // A new player's first viewing ends in the first contract. Any later one is a replay and ends
@@ -257,8 +313,8 @@ export function App() {
     replaceHash(introHandsOver ? `#/attack/${FIRST}` : introFrom.current);
   }, [change, introHandsOver, introPart]);
   const game = useMemo<Game>(
-    () => ({ progress, settings, tutorialOnOffer, change, toggleSound, go, record, failed, learn, award }),
-    [progress, settings, tutorialOnOffer, change, toggleSound, go, record, failed, learn, award],
+    () => ({ progress, settings, tutorialOnOffer, change, toggleSound, openSettings, resetProgress, go, record, failed, learn, award }),
+    [progress, settings, tutorialOnOffer, change, toggleSound, openSettings, resetProgress, go, record, failed, learn, award],
   );
 
   let screen;
@@ -274,6 +330,7 @@ export function App() {
           muted={settings.muted}
           tutorialPending={tutorialOnOffer}
           onToggleSound={toggleSound}
+          onSettings={openSettings}
           onOpen={go}
           onReplayTutorial={() => {
             change({ tutorialDone: false });
@@ -288,14 +345,18 @@ export function App() {
     case 'attack': {
       const level = ATTACK_LEVELS[route.index];
       const last = route.index + 1 >= ATTACK_LEVELS.length;
+      const done = !!progress[level.id]?.completed;
       screen = (
         <AttackBench
           key={level.id}
           level={level}
           number={route.index + 1}
-          hasNext
           tutorial={level.id === FIRST && tutorialOnOffer}
-          onNext={() => go(last ? '#/act/1' : `#/attack/${ATTACK_LEVELS[route.index + 1].id}`)}
+          next={
+            last && done
+              ? { label: 'Close Act 1', open: true, go: () => go('#/act/1') }
+              : { label: 'Next contract', open: done || settings.unlockAll, go: () => go(last ? `#/defend/${DEFEND_LEVELS[0].id}` : `#/attack/${ATTACK_LEVELS[route.index + 1].id}`) }
+          }
         />
       );
       break;
@@ -303,14 +364,17 @@ export function App() {
     case 'defend': {
       const level = DEFEND_LEVELS[route.index];
       const last = route.index + 1 >= DEFEND_LEVELS.length;
+      const done = !!progress[level.id]?.completed;
       screen = (
         <DefendBench
           key={level.id}
           level={level}
           number={ATTACK_LEVELS.length + route.index + 1}
-          hasNext
-          last={last}
-          onNext={() => go(last ? '#/act/2' : `#/defend/${DEFEND_LEVELS[route.index + 1].id}`)}
+          next={
+            last
+              ? { label: done ? 'Close Act 2' : 'Next contract', open: done, go: () => go('#/act/2') }
+              : { label: 'Next contract', open: done || settings.unlockAll, go: () => go(`#/defend/${DEFEND_LEVELS[route.index + 1].id}`) }
+          }
         />
       );
       break;
@@ -320,7 +384,7 @@ export function App() {
       break;
     case 'manual':
       screen = (
-        <PaperPage>
+        <PaperPage back={backTo(pageFrom.current.manual ?? '#/bench')}>
           <h1 className="visually-hidden">Field Manual</h1>
           <FieldManual />
         </PaperPage>
@@ -331,7 +395,7 @@ export function App() {
       break;
     case 'mixer':
       screen = (
-        <PaperPage>
+        <PaperPage back={backTo(pageFrom.current.mixer ?? '#/bench')}>
           <Mixer />
         </PaperPage>
       );
@@ -349,7 +413,7 @@ export function App() {
       break;
     case 'how-real':
       screen = (
-        <PaperPage>
+        <PaperPage back={backTo(pageFrom.current['how-real'] ?? '#/')}>
           <HowReal />
         </PaperPage>
       );
@@ -359,6 +423,7 @@ export function App() {
   return (
     <GameContext.Provider value={game}>
       {screen}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       <CommendationToast queue={toasts} onDone={nextToast} />
     </GameContext.Provider>
   );

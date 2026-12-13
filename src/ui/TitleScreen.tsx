@@ -8,7 +8,7 @@ import { Face } from './bench/Intercom';
 import { LogoCanvas } from './bench/LogoCanvas';
 import { GameController } from './controller';
 import { HowToPlay } from './HowToPlay';
-import { coarsePointer, prefersReducedMotion } from './motion';
+import { coarsePointer, prefersReducedMotion, useReducedMotion } from './motion';
 import type { Progress } from './progress';
 import { sfx, startAmbient, stopAmbient } from './sound';
 
@@ -25,6 +25,8 @@ interface Props {
   /** True while the guided first contract is still on offer. */
   tutorialPending: boolean;
   onToggleSound: () => void;
+  /** Open the settings panel. */
+  onSettings: () => void;
   onOpen: (hash: string) => void;
   onReplayTutorial: () => void;
   onPower: () => void;
@@ -43,7 +45,7 @@ const TAP_GUARD_MS = 250;
  * Returns how far the ceremony has got.
  */
 function useTitleBoot(off: boolean): { boot: number; ceremony: boolean; guarded: boolean } {
-  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const reduced = useReducedMotion();
   const [boot, setBoot] = useState(off ? 0 : TITLE_BOOT_DONE);
   const [ceremony] = useState(off);
   // The press that switches the power on must not also press whatever lights up under it:
@@ -214,7 +216,7 @@ const menuSound = {
   },
 };
 
-export function TitleScreen({ progress, off, introFirst, muted, tutorialPending, onToggleSound, onOpen, onReplayTutorial, onPower }: Props) {
+export function TitleScreen({ progress, off, introFirst, muted, tutorialPending, onToggleSound, onSettings, onOpen, onReplayTutorial, onPower }: Props) {
   const [showHow, setShowHow] = useState(false);
   const { boot, ceremony, guarded } = useTitleBoot(off);
   const attract = useAttract(boot >= 2);
@@ -290,6 +292,9 @@ export function TitleScreen({ progress, off, introFirst, muted, tutorialPending,
             <button type="button" className="keybtn" disabled={!hasSave} {...menuSound} onClick={() => go(resume ? resume.hash : '#/bench')}>
               Continue <small>{!hasSave ? 'no save yet' : resume ? resume.label : 'all contracts closed'}</small>
             </button>
+            <button type="button" className="keybtn" {...menuSound} onClick={() => go('#/bench')}>
+              Campaign map <small>every contract</small>
+            </button>
             <button
               type="button"
               className="keybtn"
@@ -300,6 +305,18 @@ export function TitleScreen({ progress, off, introFirst, muted, tutorialPending,
               }}
             >
               How to play <small>30 seconds</small>
+            </button>
+            <button
+              type="button"
+              className="keybtn"
+              aria-haspopup="dialog"
+              {...menuSound}
+              onClick={() => {
+                sfx.select();
+                onSettings();
+              }}
+            >
+              Settings <small>sound, display, game</small>
             </button>
             {INTRO_CHAPTERS.map((c) => (
               <button key={c.id} type="button" className="keybtn replay" {...menuSound} onClick={() => go(`#/intro/${c.id}`)}>

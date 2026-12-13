@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Modal } from './Modal';
 
 interface Props {
   onClose: () => void;
@@ -17,27 +17,8 @@ function Pict({ rows }: { rows: [string, string, string] }) {
 
 /** Three pictures and three sentences. The tutorial is one button away. */
 export function HowToPlay({ onClose, onTutorial }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || el.open) return;
-    // A modal dialog traps focus and closes on Escape by itself.
-    if (typeof el.showModal === 'function') el.showModal();
-    else el.setAttribute('open', '');
-  }, []);
-
   return (
-    <dialog
-      ref={ref}
-      className="howto"
-      aria-labelledby="howto-title"
-      onClose={onClose}
-      onClick={(e) => {
-        // A click on the backdrop lands on the dialog element itself.
-        if (e.target === ref.current) onClose();
-      }}
-    >
+    <Modal className="howto" labelledBy="howto-title" onClose={onClose}>
       <h2 id="howto-title">How to play</h2>
       <ol>
         <li>
@@ -63,13 +44,13 @@ export function HowToPlay({ onClose, onTutorial }: Props) {
         <kbd>Tab</kbd> to a row, <kbd>Enter</kbd> to pick it, <kbd>Space</kbd> to run.
       </p>
       <div className="row-actions">
-        <button type="button" className="btn" onClick={onClose}>
+        <button type="button" className="btn" data-modal-focus onClick={onClose}>
           Close
         </button>
         <button type="button" className="btn primary" onClick={onTutorial}>
           Play the tutorial
         </button>
       </div>
-    </dialog>
+    </Modal>
   );
 }

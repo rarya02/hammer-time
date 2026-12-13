@@ -21,14 +21,42 @@ export interface Settings {
   hum: boolean;
   /** Music volume, 0 to 1, on top of the master volume. */
   music: number;
+  /** Effects volume, 0 to 1, on top of the master volume: everything that is not music. */
+  effects: number;
+  /** Motion: follow the system setting, or override it either way. */
+  motion: MotionSetting;
+  /** The board jolting when a chip lands or a bit flips. */
+  shake: boolean;
+  /** Ticks per second a run starts at. One of RUN_SPEEDS. */
+  speed: number;
   /** Ids of commendations earned. */
   achievements: string[];
   /** Per sound levels from the mixer, on top of the mix in sound.ts. */
   mix: Record<string, number>;
 }
 
-export const DEFAULT_SETTINGS: Settings = { muted: false, seen: [], unlockAll: false, volume: 0.8, hum: true, music: 0.7, achievements: [], mix: {} };
+export type MotionSetting = 'system' | 'reduce' | 'full';
+export const MOTION_SETTINGS: readonly MotionSetting[] = ['system', 'reduce', 'full'];
 
+/** The speeds on the deck's dial, in ticks per second. */
+export const RUN_SPEEDS = [1, 2, 4, 8, 12, 20, 32, 60, 120, 240] as const;
+
+export const DEFAULT_SETTINGS: Settings = {
+  muted: false,
+  seen: [],
+  unlockAll: false,
+  volume: 0.8,
+  hum: true,
+  music: 0.7,
+  effects: 1,
+  motion: 'system',
+  shake: true,
+  speed: 12,
+  achievements: [],
+  mix: {},
+};
+
+const level = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const fresh = (): Settings => ({ ...DEFAULT_SETTINGS, seen: [], achievements: [], mix: {} });
 
@@ -59,9 +87,13 @@ export function loadSettings(storage: StorageLike | null = defaultStorage()): Se
       ...(p.introSeen === true ? { introSeen: true } : {}),
       seen: strings(p.seen),
       unlockAll: p.unlockAll === true,
-      volume: typeof p.volume === 'number' && Number.isFinite(p.volume) ? Math.max(0, Math.min(1, p.volume)) : DEFAULT_SETTINGS.volume,
+      volume: level(p.volume, DEFAULT_SETTINGS.volume),
       hum: p.hum !== false,
-      music: typeof p.music === 'number' && Number.isFinite(p.music) ? Math.max(0, Math.min(1, p.music)) : DEFAULT_SETTINGS.music,
+      music: level(p.music, DEFAULT_SETTINGS.music),
+      effects: level(p.effects, DEFAULT_SETTINGS.effects),
+      motion: MOTION_SETTINGS.includes(p.motion as MotionSetting) ? (p.motion as MotionSetting) : 'system',
+      shake: p.shake !== false,
+      speed: (RUN_SPEEDS as readonly number[]).includes(p.speed as number) ? (p.speed as number) : DEFAULT_SETTINGS.speed,
       achievements: strings(p.achievements),
       mix,
     };
@@ -76,6 +108,15 @@ export function saveSettings(settings: Settings, storage: StorageLike | null = d
   } catch {
     // Storage full or blocked: the setting lasts for this visit only.
   }
+}
+
+/**
+ * A save wiped back to a first visit: nothing learned, nothing earned, the
+ * intro and the tutorial on offer again. How the game sounds and looks is kept.
+ */
+export function withoutProgress(settings: Settings): Settings {
+  const { tutorialDone: _tutorial, introSeen: _intro, ...kept } = settings;
+  return { ...kept, seen: [], achievements: [], unlockAll: false };
 }
 
 /**

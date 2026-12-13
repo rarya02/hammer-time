@@ -10,6 +10,10 @@ export interface Game {
   tutorialOnOffer: boolean;
   change: (patch: Partial<Settings>) => void;
   toggleSound: () => void;
+  /** Open the settings panel over whatever is on screen. */
+  openSettings: () => void;
+  /** Erase every result, commendation and Field Manual entry. Sound and display settings are kept. */
+  resetProgress: () => void;
   go: (hash: string) => void;
   /** Merge a result into a level's progress. Closing a level also files what it taught. */
   record: (levelId: string, update: LevelProgress) => void;

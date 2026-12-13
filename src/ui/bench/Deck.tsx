@@ -1,8 +1,10 @@
 import type { GameController } from '../controller';
 import { useGame } from '../game';
+import { RUN_SPEEDS } from '../settings';
 import { sfx } from '../sound';
+import { useBenchNav } from './BenchFrame';
 
-const SPEEDS = [1, 2, 4, 8, 12, 20, 32, 60, 120, 240];
+const SPEEDS: readonly number[] = RUN_SPEEDS;
 
 interface Props {
   controller: GameController;
@@ -15,6 +17,7 @@ const pad2 = (n: number) => n.toString().padStart(2, '0');
 /** The control deck at the front of the bench: the pattern, Run, and the smaller keys. */
 export function Deck({ controller: c, minimal = false }: Props) {
   const game = useGame();
+  const nav = useBenchNav();
   const muted = game.settings.muted;
   const locked = c.patternLocked;
   const speedIndex = Math.max(0, SPEEDS.findIndex((s) => s >= c.speed));
@@ -122,6 +125,12 @@ export function Deck({ controller: c, minimal = false }: Props) {
             />
             <output>{SPEEDS[speedIndex]}/s</output>
           </label>
+        )}
+        {/* On a phone the deck is under the thumb, so the pause menu has a key here as well as at the top. */}
+        {nav && (
+          <button type="button" className="keybtn deck-menu" onClick={nav.openMenu} aria-haspopup="dialog">
+            Menu
+          </button>
         )}
         <button type="button" className="toggle" role="switch" aria-checked={!muted} onClick={game.toggleSound}>
           <span className="engrave">Sound</span>

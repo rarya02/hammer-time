@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { VENDOR, type ChipInfo } from '../../game/story';
 import type { GameController } from '../controller';
-import { prefersReducedMotion } from '../motion';
+import { useReducedMotion } from '../motion';
 import { sfx, startAmbient, stopAmbient } from '../sound';
 import type { DieFx } from './die';
 import { DieCanvas } from './DieCanvas';
@@ -18,7 +18,7 @@ const BOOT_AT = [520, 860, 1120, 1380, 1700];
  * done at once.
  */
 export function useBoot(): number {
-  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const reduced = useReducedMotion();
   const [boot, setBoot] = useState(reduced ? BOOT_DONE : 0);
   useEffect(() => {
     startAmbient();

@@ -3,11 +3,12 @@ import { COLLATERAL_FLIPS, earnedByWin } from '../../game/achievements';
 import { explainHeld } from '../../game/explain';
 import { attackPar, attackStars, luckDecidesTicks } from '../../game/stars';
 import { SHOW_ME_LINE, TUTORIAL_ROW, briefFor, chipFor } from '../../game/story';
-import { ATTACK_LEVELS, type AttackLevel } from '../../levels';
+import type { AttackLevel } from '../../levels';
 import { Simulation } from '../../sim';
 import { Announcer } from '../Announcer';
+import { LAYER_GUIDE, useEscape } from '../escape';
 import { useGame } from '../game';
-import { prefersReducedMotion } from '../motion';
+import { useReducedMotion } from '../motion';
 import { sfx } from '../sound';
 import { Coach, Spotlight, useTutorial } from '../Tutorial';
 import { STEP_WATCH } from '../tutorialSteps';
@@ -15,7 +16,7 @@ import { useController } from '../useController';
 import { useShortcuts } from '../useShortcuts';
 import { BenchFrame } from './BenchFrame';
 import { BOOT_DONE, Board, useBoot } from './Board';
-import { ContractSlip, ResultSheet } from './ContractSheet';
+import { ContractSlip, ResultSheet, SheetActions, type NextStep } from './ContractSheet';
 import { Deck } from './Deck';
 import { DefenseTable, DefenseUnit } from './DefenseUnit';
 import { Intercom, type Mood } from './Intercom';
@@ -27,10 +28,10 @@ import { useHints } from './useHints';
 interface Props {
   level: AttackLevel;
   number: number;
-  hasNext: boolean;
+  /** Where Next leads from a result. */
+  next: NextStep;
   /** Run this contract as the guided tutorial. Read once, when the screen opens. */
   tutorial?: boolean;
-  onNext: () => void;
 }
 
 const TUTORIAL_ROWS = [TUTORIAL_ROW];
@@ -39,7 +40,7 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 type Result = { kind: 'none' } | { kind: 'breached' | 'held' | 'conceded'; delay: number };
 
 /** An attack contract on the bench: the chip in its socket, the instruments, the deck. */
-export function AttackBench({ level, number, hasNext, tutorial = false, onNext }: Props) {
+export function AttackBench({ level, number, next, tutorial = false }: Props) {
   const game = useGame();
   const progress = game.progress[level.id];
   const factory = useCallback(() => new Simulation(level.sim, level.defense), [level]);
@@ -48,16 +49,19 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
     { budget: level.tickBudget, target: level.target, maxPatternLength: level.maxPatternLength },
     level.id,
   );
-  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const reduced = useReducedMotion();
   const boot = useBoot();
   const [guided, setGuided] = useState(tutorial);
   const [result, setResult] = useState<Result>({ kind: 'none' });
   const [shown, setShown] = useState(false);
   const tut = useTutorial(c, guided);
+  // A run starts at the speed chosen in settings. The tutorial keeps its own pace.
+  useEffect(() => {
+    if (!guided) c.setSpeed(game.settings.speed);
+  }, [c, guided, game.settings.speed]);
   const guidedRef = useRef(guided);
   guidedRef.current = guided;
   const hintsUsedRef = useRef(false);
-  const lastLevel = ATTACK_LEVELS[ATTACK_LEVELS.length - 1].id === level.id;
 
   const chip = chipFor(level.id);
   const brief = briefFor(level.id);
@@ -145,10 +149,11 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
       f: () => !guided && c.skipToEnd(),
       h: () => !guided && hints.next(),
       Backspace: () => c.removeLast(),
-      Escape: () => guided && endTutorial(false),
     },
     !sheetOpen,
   );
+  // Escape skips the tutorial while it is teaching. After that it opens the pause menu.
+  useEscape(() => endTutorial(false), guided, LAYER_GUIDE);
 
   const frac = c.lockFraction();
   const flipped = c.outcome === 'breached';
@@ -187,18 +192,7 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
         stars={b.criteria}
         debrief={level.debrief}
         note={brief.win}
-        actions={
-          <>
-            {hasNext && (
-              <button type="button" className="key primary" onClick={onNext}>
-                Next contract
-              </button>
-            )}
-            <button type="button" className="key" onClick={retry}>
-              Replay
-            </button>
-          </>
-        }
+        actions={<SheetActions next={next} onRetry={retry} lead="next" />}
       />
     );
   } else if (result.kind === 'held') {
@@ -230,10 +224,7 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
         }
         note={brief.fail}
         actions={
-          <>
-            <button type="button" className="key primary" onClick={retry}>
-              Try again
-            </button>
+          <SheetActions next={next} onRetry={retry} lead="retry">
             {canConcede && (
               <button
                 type="button"
@@ -246,7 +237,7 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
                 Concede
               </button>
             )}
-          </>
+          </SheetActions>
         }
       />
     );
@@ -266,13 +257,7 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
         reason={level.concede.explanation}
         debrief={level.debrief}
         note={brief.win}
-        actions={
-          hasNext ? (
-            <button type="button" className="key primary" onClick={onNext}>
-              {lastLevel ? 'Close Act 1' : 'Next'}
-            </button>
-          ) : null
-        }
+        actions={<SheetActions next={next} onRetry={retry} lead="next" />}
       />
     );
   }
@@ -289,6 +274,9 @@ export function AttackBench({ level, number, hasNext, tutorial = false, onNext }
       mainClass={defended ? 'defended' : ''}
       levelId={level.id}
       quiet={guided}
+      controller={c}
+      onRestart={retry}
+      result={flipped ? 'won' : c.outcome === 'exhausted' ? 'failed' : null}
       slip={<ContractSlip title={`Contract ${pad2(number)}: ${level.title}`} chip={chip} goal={goal} best={progress?.stars} />}
       overlay={sheet}
       after={guided && tut.step !== STEP_WATCH ? <Spotlight step={tut.step} controller={c} /> : null}

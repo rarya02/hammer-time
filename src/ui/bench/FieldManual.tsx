@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
 import { INTRO_CHAPTERS } from '../../game/intro';
 import { MECHANICS, mechanicSource } from '../../game/mechanics';
 import { VENDOR } from '../../game/story';
 import { useGame } from '../game';
+import { Modal } from '../Modal';
 
 /**
  * The Field Manual: the vendor's service manual, with the handler's notes.
@@ -85,29 +85,14 @@ export function FieldManual() {
 
 /** The manual in a dialog, so it can be read from any level without losing the run. */
 export function ManualDialog({ onClose }: { onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || el.open) return;
-    if (typeof el.showModal === 'function') el.showModal();
-    else el.setAttribute('open', '');
-  }, []);
   return (
-    <dialog
-      ref={ref}
-      className="manual-dialog"
-      aria-labelledby="manual-title"
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === ref.current) onClose();
-      }}
-    >
+    <Modal className="manual-dialog" labelledBy="manual-title" onClose={onClose}>
       <FieldManual />
       <div className="manual-close">
-        <button type="button" className="key primary" onClick={onClose}>
-          Close
+        <button type="button" className="key primary" data-modal-focus onClick={onClose}>
+          Close <kbd className="keycap">Esc</kbd>
         </button>
       </div>
-    </dialog>
+    </Modal>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { GameController } from '../controller';
-import { prefersReducedMotion } from '../motion';
+import { onMotionChange, prefersReducedMotion, shakeAllowed } from '../motion';
 import { DieFx, dieGeometry, drawDie, type DieGeometry } from './die';
 
 interface Props {
@@ -67,7 +67,12 @@ export function DieCanvas({ controller, addableRows = [], scriptedRows = [], onR
 
   useEffect(() => {
     if (fxRef) fxRef.current = fx;
-    fx.reduced = prefersReducedMotion();
+    // The setting can change while the chip is on the bench.
+    const sync = () => {
+      fx.reduced = prefersReducedMotion();
+    };
+    sync();
+    return onMotionChange(sync);
   }, [fx, fxRef]);
 
   // Visual state follows the sim: events in, and a clean slate on reset.
@@ -127,7 +132,7 @@ export function DieCanvas({ controller, addableRows = [], scriptedRows = [], onR
       drawDie(ctx, controller, fx, geo, { now, dt, hoverRow: hoverRef.current, backdrop });
       const target = shakeRef?.current;
       if (target) {
-        if (fx.shake > 0 && !fx.reduced) {
+        if (fx.shake > 0 && shakeAllowed()) {
           const a = fx.shake;
           target.style.transform = `translate3d(${((Math.random() - 0.5) * 2 * a).toFixed(2)}px, ${((Math.random() - 0.5) * 2 * a).toFixed(2)}px, 0)`;
           shaking = true;

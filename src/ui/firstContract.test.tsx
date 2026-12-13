@@ -212,7 +212,7 @@ describe('guided first contract', () => {
     await waitFor(() => expect(document.activeElement).toBe(button('Next contract')));
 
     // Replay puts the full contract back on the bench.
-    click('Replay');
+    click('Retry');
     expect(document.querySelector('.result-sheet')).toBeNull();
     expect(has('Step')).toBe(true);
     expect(has('Skip to end')).toBe(true);
@@ -329,7 +329,7 @@ describe('contract 1 on the bench', () => {
     expect(sheet()!.textContent).toContain('Row 10 is 4 rows away from the lock bit');
     expect(progress()['first-hammer'].failedRuns).toBe(1);
 
-    click('Try again');
+    click('Retry');
     expect(sheet()).toBeNull();
     expect(document.querySelector('.stat-grid dd')!.textContent).toBe('0/128');
     // The pattern is kept, so the player can see what to change.

@@ -113,7 +113,8 @@ describe('campaign map', () => {
   it('has a switch that unlocks everything, and remembers it', () => {
     open('#/bench');
     expect(screen.queryByRole('link', { name: /Contract 07/ })).toBeNull();
-    fireEvent.click(screen.getByRole('switch', { name: /Unlock everything/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
+    fireEvent.click(screen.getByRole('switch', { name: /Unlock all contracts/ }));
     expect(screen.getByRole('link', { name: /Contract 07/ })).not.toBeNull();
     expect(screen.getByRole('link', { name: /Contract 10/ })).not.toBeNull();
     expect(screen.getByRole('link', { name: /Sandbox/ })).not.toBeNull();
@@ -170,15 +171,19 @@ describe('new mechanics', () => {
     open('#/attack/sandwich');
     click(/Row 5, attacker/);
     click('Manual');
-    const close = within(document.querySelector<HTMLElement>('.manual-dialog')!).getByRole('button', { name: 'Close' });
+    const close = within(document.querySelector<HTMLElement>('.manual-dialog')!).getByRole('button', { name: /^Close/ });
     // Space would start the run and R would reset it, if the bench were still listening.
     fireEvent.keyDown(close, { key: ' ' });
     fireEvent.keyDown(close, { key: 'Backspace' });
     expect(document.querySelector('.stat-grid dd')!.textContent).toBe('0/128');
     expect(document.querySelectorAll('.chip').length).toBe(1);
-    // Escape is not swallowed by the level's own shortcuts.
-    expect(fireEvent.keyDown(close, { key: 'Escape' })).toBe(true);
-    click('Close');
+    // Escape closes the manual, and only the manual: the pause menu stays shut.
+    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(document.querySelector('.manual-dialog')).toBeNull();
+    expect(document.querySelector('.pause')).toBeNull();
+    // And its own key closes it too.
+    click('Manual');
+    click(/^Close/);
     expect(document.querySelector('.manual-dialog')).toBeNull();
   });
 
@@ -206,7 +211,7 @@ describe('hints', () => {
       // Not offered until three runs have failed.
       expect(has('Show me')).toBe(false);
       click('Skip to end');
-      click('Try again');
+      click('Retry');
     }
     expect(saved('progress').sandwich.failedRuns).toBe(3);
     click('Show me');
@@ -258,7 +263,7 @@ describe('defender results', () => {
     expect(s.textContent).toContain('The table holds 2 rows and the attacker cycles through 5');
     expect(s.querySelector('.evidence-table')!.textContent).toContain('The defense just before the flip');
     expect(saved('progress')['flood-warning'].failedRuns).toBe(1);
-    click('Adjust and retry');
+    click('Retry');
     expect(sheet()).toBeNull();
   });
 
@@ -343,7 +348,7 @@ describe('commendations', () => {
     for (const p of patterns) {
       for (const r of p) click(new RegExp(`^Row ${r}, attacker`));
       click('Skip to end');
-      click('Try again');
+      click('Retry');
       while (document.querySelector('.jack.lit')) fireEvent.click(document.querySelector('.jack.lit')!);
     }
     // [7, 5] is [5, 7] started one step later, so it does not count twice.
@@ -429,8 +434,9 @@ describe('sandbox probe', () => {
 });
 
 describe('sound settings', () => {
-  it('remembers the volume and the hum switch from the map', () => {
+  it('remembers the volume and the hum switch from the settings panel', () => {
     open('#/bench');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
     fireEvent.change(document.getElementById('volume')!, { target: { value: '0.35' } });
     fireEvent.click(screen.getByRole('switch', { name: /Bench hum/ }));
     expect(saved('settings')).toMatchObject({ volume: 0.35, hum: false });
