@@ -59,39 +59,39 @@ export const INTRO_CHAPTERS: IntroChapter[] = [
     beats: [
       {
         id: 'cells',
-        text: 'Memory is a grid of tiny cells. Each one holds a little charge: full is a 1, empty is a 0.',
+        text: 'This is memory. Billions of tiny cells, each holding a little charge. Full means 1. Empty means 0.',
         picture: 'A grid of cells fills up. Some are full and some stay empty. A full one is marked 1 and an empty one is marked 0.',
       },
       {
         id: 'rows',
-        text: 'The cells sit in rows, and the chip cannot read one cell alone. To read anything, it has to open the whole row.',
+        text: 'Cells live in rows. A chip cannot read one cell by itself. It opens the whole row.',
         picture: 'One cell is wanted. Its whole row lights up from end to end, the cell is read, and the row goes dark again.',
       },
       {
         id: 'leak',
-        text: 'Every cell leaks. Left alone, its charge slowly runs out, like a bucket with a small hole.',
+        text: 'Cells leak. Left alone, every 1 slowly fades toward 0.',
         picture: 'Nothing touches the grid. The charge in every full cell slowly sags, and drops of it fall away.',
       },
       {
         id: 'refresh',
-        text: 'So the chip goes round many times a second and fills every row back up: the refresh. It is normal, and it never stops.',
+        text: 'So the chip keeps refilling them, row by row, many times a second. That is the refresh. It never stops.',
         picture: 'A green sweep runs down the grid and fills every cell back to the top. The cells sag a little, and the sweep comes round again, and again.',
       },
       {
         id: 'flaw',
-        text: 'The flaw: the cells are packed so tightly that opening a row shakes the rows next to it, and they leak a little faster. Once is harmless.',
+        text: 'Here is the flaw. The cells are packed so tightly that opening a row rattles the rows beside it. They leak a little faster.',
         picture: 'One row is opened, once. The rows above and below it jolt and lose a little charge. The next refresh fills them back up.',
       },
       {
         id: 'hammer',
-        text: 'Open the same row again and again, fast, and a cell next to it leaks too far before the refresh can save it. That is hammering: a 1 becomes a 0, and nobody touched that cell.',
+        text: 'Once does nothing. Do it thousands of times between two refreshes and a neighbor runs dry. A 1 becomes a 0, and nobody opened that row. That is hammering. Try it.',
         picture:
           'Your turn. Every press opens the middle row, and the rows next to it leak. One cell in brackets has a red line. Get its charge down to that line before the countdown to the next refresh runs out.',
         interactive: true,
       },
       {
         id: 'matters',
-        text: 'One flipped bit in the right place can turn "guest" into "admin". The flips were shown on ordinary computers in 2014, and chip makers are still fighting them.',
+        text: 'One wrong bit in the right place turns a guest into an admin. Researchers showed the flips on ordinary computers in 2014. Chip makers have been patching ever since.',
         picture: 'The flipped cell is one bit of a stored word. With that bit changed, the word reads admin where it read guest. A timeline runs from 2014 to today.',
       },
     ],
@@ -105,17 +105,17 @@ export const INTRO_CHAPTERS: IntroChapter[] = [
     beats: [
       {
         id: 'vendor',
-        text: `${VENDOR.full} makes memory chips. ${VENDOR.mark} says its chips cannot be hammered.`,
+        text: `${VENDOR.full} sells memory chips. The box says "vault grade". The brochure says they cannot be hammered.`,
         picture: `A ${VENDOR.mark} chip in its package, lid on. A sticker is slapped on it: "vault grade", cannot be hammered.`,
       },
       {
         id: 'lab',
-        text: `You work at ${LAB.full}, an independent test lab. Customers send in ${VENDOR.mark} chips and pay the lab to find out whether that is true.`,
+        text: `${LAB.full} gets paid to check claims like that. You work the bench.`,
         picture: `The chip lands on a bench at ${LAB.full}, next to a work order from a customer. The order asks one question: can it be hammered?`,
       },
       {
         id: 'contract',
-        text: 'Each job is a contract: one chip on your bench, and one protected bit on it, the lock bit, in a row you are not allowed to open. Flip it anyway and the contract is closed.',
+        text: 'Every job is a contract. One chip. One lock bit, in a row you are not allowed to open. Flip it anyway, and the customer has their answer.',
         picture:
           'The lid comes off the chip. One cell in brackets is the lock bit, and its row is marked off limits. The row next to it is hammered, the lock bit leaks down to its red line and flips, and the work order is stamped: contract closed.',
       },
@@ -139,11 +139,11 @@ export function chaptersFor(part: IntroPart): IntroChapter[] {
 }
 
 /** The last beat, in the handler's voice. No contractions, like everything else PARITY says. */
-export const INTRO_HANDLER = [`I am ${HANDLER}, your handler at ${LAB.mark}.`, 'I pick the contracts, and I talk you through them.'];
+export const INTRO_HANDLER = [`I am ${HANDLER}. I pick the contracts and I do the talking.`, 'You do the hammering.'];
 
 /** How the handler signs off: into the first contract, or back to wherever the player was. */
 export const INTRO_SIGN_OFF = {
-  first: `Contract one is on the bench. A ${VENDOR.mark} TALC.`,
+  first: `Contract one is on the bench. A ${VENDOR.mark} TALC. They are very proud of it.`,
   replay: 'The bench is how you left it.',
   afterTheWall: `Since then: six ${VENDOR.mark} chips broken, and one that held. Now ${VENDOR.mark} is the customer.`,
 };

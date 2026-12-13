@@ -18,12 +18,14 @@ describe('the intro', () => {
     expect(chaptersFor('job').map((c) => c.id)).toEqual(['job']);
   });
 
-  it('keeps every beat to one or two short sentences', () => {
+  it('keeps every beat to a few short sentences', () => {
     for (const beat of INTRO_BEATS) {
       if (beat.id === 'handler') continue;
       expect(beat.text.length, beat.id).toBeGreaterThan(40);
       expect(beat.text.length, beat.id).toBeLessThanOrEqual(190);
-      expect(sentences(beat.text), beat.id).toBeLessThanOrEqual(2);
+      expect(sentences(beat.text), beat.id).toBeLessThanOrEqual(5);
+      // Short ones: the longest is a single line of a paperback.
+      for (const sentence of beat.text.split(/(?<=[.?!])\s+/)) expect(sentence.length, `${beat.id}: ${sentence}`).toBeLessThanOrEqual(90);
     }
   });
 
@@ -39,28 +41,34 @@ describe('the intro', () => {
 
   it('builds the bug one idea at a time, each on the one before', () => {
     const [cells, rows, leak, refresh, flaw, hammer, matters] = INTRO_CHAPTERS[0].beats.map((b) => b.text);
-    expect(cells).toContain('full is a 1, empty is a 0');
+    expect(cells).toMatch(/^This is memory\./);
+    expect(cells).toContain('Full means 1. Empty means 0.');
     // A row has to be opened before a refresh, a flaw or hammering can be explained with it.
-    expect(rows).toContain('open the whole row');
-    expect(leak).toMatch(/^Every cell leaks/);
-    expect(refresh).toContain('the refresh');
+    expect(rows).toContain('It opens the whole row');
+    expect(leak).toMatch(/^Cells leak\./);
+    expect(refresh).toContain('That is the refresh');
     expect(refresh).toContain('never stops');
+    expect(flaw).toMatch(/^Here is the flaw\./);
     expect(flaw).toContain('opening a row');
     expect(flaw).toContain('leak a little faster');
-    expect(flaw).toContain('Once is harmless');
-    expect(hammer).toContain('again and again');
+    // Once is harmless, and the beat that says so is the one that goes on to say what is not.
+    expect(hammer).toMatch(/^Once does nothing\./);
+    expect(hammer).toContain('between two refreshes');
+    expect(hammer).toContain('A 1 becomes a 0');
+    expect(hammer).toContain('nobody opened that row');
     expect(hammer).toContain('That is hammering');
-    expect(hammer).toContain('a 1 becomes a 0');
-    expect(hammer).toContain('nobody touched that cell');
+    // It ends by handing the row to the player.
+    expect(hammer).toMatch(/Try it\.$/);
     for (const text of [cells, rows, leak]) expect(text).not.toMatch(/refresh|hammer/);
-    expect(matters).toContain('"guest" into "admin"');
+    expect(matters).toContain('turns a guest into an admin');
   });
 
   it('says what the sources say: flips shown in 2014, and still being fought', () => {
     const matters = INTRO_BEATS.find((b) => b.id === 'matters')!.text;
     // The flips were measured in 2014. The takeover came a year later, so the sentence must not date the exploit to 2014.
-    expect(matters).toContain('The flips were shown on ordinary computers in 2014');
-    expect(matters).toContain('still fighting');
+    expect(matters).toContain('Researchers showed the flips on ordinary computers in 2014');
+    expect(matters).not.toMatch(/admin[^.]*2014|2014[^.]*admin/);
+    expect(matters).toContain('patching ever since');
     expect(INTRO_TIMELINE.map((e) => e.year)).toEqual(['2014', '2015', '2020', '2025']);
   });
 
@@ -73,20 +81,22 @@ describe('the intro', () => {
     const [vendor, lab, contract, handler] = INTRO_CHAPTERS[1].beats;
     expect(vendor.text).toContain(VENDOR.full);
     expect(vendor.text).toContain('cannot be hammered');
-    expect(lab.text).toContain(`You work at ${LAB.full}, an independent test lab`);
-    expect(lab.text).toContain('Customers');
+    expect(vendor.text).toContain('"vault grade"');
+    expect(lab.text).toContain(`${LAB.full} gets paid to check claims like that`);
+    expect(lab.text).toContain('You work the bench');
     // You do not work for the vendor. Not yet.
     expect(lab.text).not.toMatch(/hired|work for/);
-    expect(contract.text).toContain('Each job is a contract');
-    expect(contract.text).toContain('the lock bit');
+    expect(lab.text).not.toContain(VENDOR.mark);
+    expect(contract.text).toContain('Every job is a contract');
+    expect(contract.text).toContain('One lock bit');
     expect(contract.text).toContain('not allowed to open');
-    expect(contract.text).toContain('the contract is closed');
+    expect(contract.text).toContain('the customer has their answer');
     expect(handler.text).toBe('');
   });
 
   it('hands the last beat to the handler, who signs off according to where the player is', () => {
-    expect(INTRO_HANDLER[0]).toBe(`I am ${HANDLER}, your handler at ${LAB.mark}.`);
-    expect(INTRO_HANDLER[1]).toContain('I pick the contracts');
+    expect(INTRO_HANDLER.join(' ')).toBe(`I am ${HANDLER}. I pick the contracts and I do the talking. You do the hammering.`);
+    expect(INTRO_SIGN_OFF.first).toBe(`Contract one is on the bench. A ${VENDOR.mark} TALC. They are very proud of it.`);
     expect(handlerLines(true, false).at(-1)).toBe(INTRO_SIGN_OFF.first);
     expect(INTRO_SIGN_OFF.first).toContain('Contract one is on the bench');
     expect(handlerLines(false, false).at(-1)).toBe(INTRO_SIGN_OFF.replay);
