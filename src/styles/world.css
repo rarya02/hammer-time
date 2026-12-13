@@ -1778,6 +1778,12 @@ a.dymo:hover {
   top: -2px;
   left: -2px;
 }
+.title2 .menu-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 28px;
+}
 .title2 .menu-links a {
   color: #d8d2c0;
 }
