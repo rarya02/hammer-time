@@ -1,3 +1,5 @@
+import { CONTRACT_LAYERS, RESULT_HOLD, contractMix, type ContractLayer, type ContractPhase, type ContractVariant } from './contractMusic';
+import { ContractPlayer } from './contractPlayer';
 import { MUSIC_LAYERS, type MusicLayer } from './music';
 import { MusicPlayer } from './musicPlayer';
 
@@ -38,6 +40,11 @@ export const MIX = {
   musicPad: 1,
   musicMelody: 1,
   musicTick: 1,
+  benchPad: 1,
+  benchPulse: 1.5,
+  benchBass: 1,
+  benchTension: 1,
+  benchResolve: 1,
 };
 
 export type SoundName = keyof typeof MIX;
@@ -47,10 +54,13 @@ const FULL = 0.9;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+/** Everything that is not music goes through here, so effects have a volume of their own. */
+let fx: GainNode | null = null;
 let analyser: AnalyserNode | null = null;
 let noise: AudioBuffer | null = null;
 let muted = false;
 let volume = 0.8;
+let effects = 1;
 let humOn = true;
 const mix: Record<SoundName, number> = { ...MIX };
 const buses = new Map<SoundName, GainNode>();
@@ -59,23 +69,46 @@ let ambientWanted = false;
 let lastHit = 0;
 let lastHover = 0;
 
-/** What the current screen wants from the music: the whole theme, a quiet bed under a level, or nothing. */
-export type MusicState = 'off' | 'full' | 'bed';
+/**
+ * What the current screen wants from the music: the whole title theme, a
+ * quiet bed of it under a page, the contract's own music, or nothing.
+ */
+export type MusicState = 'off' | 'full' | 'bed' | 'contract';
+/** Any one layer of either piece. */
+export type AnyMusicLayer = MusicLayer | ContractLayer;
 
-/** How much of each layer is left in the bed. The tick goes: on the bench the hammering is the player's. */
+/** How much of each layer is left in the bed. The tick goes: it belongs to the title. */
 const BED: Record<MusicLayer, number> = { musicDrone: 0.85, musicPad: 0.8, musicMelody: 0.4, musicTick: 0 };
 const BED_LEVEL = 0.5;
 const BED_CUTOFF = 900;
 const OPEN_CUTOFF = 16000;
+/** The contract music at its loudest, against the title theme at 1. It stays under the effects. */
+const CONTRACT_LEVEL = 0.7;
 /** How far ahead of the clock bars are scheduled. Long enough to ride out a throttled timer. */
 const MUSIC_AHEAD = 1.2;
+/** One piece fades out as the other fades in. Both use this time constant: about two seconds end to end. */
+const CROSSFADE = 0.55;
 
 let musicWanted: MusicState = 'off';
 let musicVolume = 0.7;
-let musicSolo: MusicLayer | null = null;
-let music: { player: MusicPlayer; filter: BiquadFilterNode; state: GainNode; duck: GainNode; vol: GainNode; timer: number } | null = null;
+let musicSolo: AnyMusicLayer | null = null;
+let contractWanted: { variant: ContractVariant; phase: ContractPhase } = { variant: 'attack', phase: 'planning' };
+let contractIntensity = 0;
+
+/** A piece of music on its way to the speakers: its player, a filter and a fader of its own. */
+interface Deck<P> {
+  player: P;
+  filter: BiquadFilterNode;
+  state: GainNode;
+  timer: number;
+}
+/** What both pieces share: the duck under loud effects, and the music volume. */
+let musicBus: { duck: GainNode; vol: GainNode } | null = null;
+let theme: Deck<MusicPlayer> | null = null;
+let bench: (Deck<ContractPlayer> & { phase: ContractPhase | null; settled: boolean; back: number }) | null = null;
 
 const isMusicLayer = (name: string): name is MusicLayer => (MUSIC_LAYERS as readonly string[]).includes(name);
+const isContractLayer = (name: string): name is ContractLayer => (CONTRACT_LAYERS as readonly string[]).includes(name);
 
 interface Out {
   ac: AudioContext;
@@ -95,8 +128,8 @@ function bus(name: SoundName): GainNode | null {
       const far = ctx.createBiquadFilter();
       far.type = 'lowpass';
       far.frequency.value = 1100;
-      g.connect(far).connect(master);
-    } else g.connect(master);
+      g.connect(far).connect(fx ?? master);
+    } else g.connect(fx ?? master);
     buses.set(name, g);
   }
   return g;
@@ -130,6 +163,9 @@ export function unlockAudio(): void {
       ctx = new Ctor();
       master = ctx.createGain();
       master.gain.value = masterLevel();
+      fx = ctx.createGain();
+      fx.gain.value = effects;
+      fx.connect(master);
       // A limiter keeps fast hammering from clipping.
       const limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -10;
@@ -189,6 +225,16 @@ export function setVolume(value: number): void {
   applyMaster();
 }
 
+/** Effects volume, 0 to 1, on top of the master volume: every sound that is not music. */
+export function setEffectsVolume(value: number): void {
+  effects = Math.max(0, Math.min(1, value));
+  try {
+    if (ctx && fx) fx.gain.setTargetAtTime(effects, ctx.currentTime, 0.02);
+  } catch {
+    // ignore
+  }
+}
+
 /** The bench hum, on or off, separately from everything else. */
 export function setHum(on: boolean): void {
   humOn = on;
@@ -204,7 +250,11 @@ export function setMix(name: SoundName, value: number): void {
   mix[name] = Math.max(0, Math.min(2, value));
   try {
     if (isMusicLayer(name)) {
-      music?.player.setMix(name, mix[name]);
+      theme?.player.setMix(name, mix[name]);
+      return;
+    }
+    if (isContractLayer(name)) {
+      bench?.player.setMix(name, mix[name]);
       return;
     }
     const g = buses.get(name);
@@ -299,10 +349,24 @@ function hiss(
 
 // ------------------------------------------------------------------ music
 
-/** Ask for the theme, the quiet bed, or silence. It starts as soon as audio is allowed. */
+/** Ask for the theme, its quiet bed, the contract music, or silence. It starts as soon as audio is allowed. */
 export function setMusic(state: MusicState): void {
   musicWanted = state;
   syncMusic();
+}
+
+/** Which contract music, and where its run is. Heard while the screen asks for 'contract'. */
+export function setContractMusic(variant: ContractVariant, phase: ContractPhase): void {
+  contractWanted = { variant, phase };
+  syncMusic();
+}
+
+/** How far the lock bit has leaked toward its flip, 0 to 1. The tension of a run follows it. */
+export function setContractIntensity(value: number): void {
+  const next = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+  if (next === contractIntensity) return;
+  contractIntensity = next;
+  if (bench) applyBench();
 }
 
 /** Music volume, 0 to 1, on top of the master volume. */
@@ -312,40 +376,71 @@ export function setMusicVolume(value: number): void {
 }
 
 /** Hear one layer by itself, for the mixer. Null puts the others back. */
-export function soloMusic(layer: MusicLayer | null): void {
+export function soloMusic(layer: AnyMusicLayer | null): void {
   musicSolo = layer;
   syncMusic();
 }
 
-export function musicState(): { wanted: MusicState; playing: boolean; solo: MusicLayer | null } {
-  return { wanted: musicWanted, playing: music !== null, solo: musicSolo };
+export function musicState(): {
+  wanted: MusicState;
+  playing: boolean;
+  solo: AnyMusicLayer | null;
+  contract: { variant: ContractVariant; phase: ContractPhase; intensity: number; playing: boolean };
+} {
+  return { wanted: musicWanted, playing: theme !== null || bench !== null, solo: musicSolo, contract: { ...contractWanted, intensity: contractIntensity, playing: bench !== null } };
 }
 
 function syncMusic(): void {
   try {
-    const play = musicWanted !== 'off' && !muted && musicVolume > 0 && !!ctx && ctx.state === 'running' && !!master && !!noise;
-    if (!play) {
-      stopMusic();
-      return;
+    const can = !muted && musicVolume > 0 && !!ctx && ctx.state === 'running' && !!master && !!noise;
+    const wantTheme = can && (musicWanted === 'full' || musicWanted === 'bed');
+    const wantBench = can && musicWanted === 'contract';
+
+    // The title theme. Leaving it fades it out, and it starts again from its quiet opening.
+    if (!wantTheme) stopTheme();
+    else {
+      if (!theme) startTheme();
+      if (theme && ctx) {
+        const t = ctx.currentTime;
+        const bed = musicWanted === 'bed';
+        theme.state.gain.setTargetAtTime(bed ? BED_LEVEL : 1, t, CROSSFADE);
+        theme.filter.frequency.setTargetAtTime(bed ? BED_CUTOFF : OPEN_CUTOFF, t, 0.4);
+        for (const layer of MUSIC_LAYERS) {
+          const want = musicSolo ? (layer === musicSolo ? 1 : 0) : bed ? BED[layer] : 1;
+          theme.player.setMode(layer, want);
+        }
+      }
     }
-    if (!music) startMusic();
-    if (!music || !ctx) return;
-    const t = ctx.currentTime;
-    const bed = musicWanted === 'bed';
-    music.vol.gain.setTargetAtTime(musicVolume, t, 0.05);
-    music.state.gain.setTargetAtTime(bed ? BED_LEVEL : 1, t, 0.5);
-    music.filter.frequency.setTargetAtTime(bed ? BED_CUTOFF : OPEN_CUTOFF, t, 0.4);
-    for (const layer of MUSIC_LAYERS) {
-      const want = musicSolo ? (layer === musicSolo ? 1 : 0) : bed ? BED[layer] : 1;
-      music.player.setMode(layer, want);
+
+    // The contract music. Each variant is its own piece, so another variant is another deck.
+    if (bench && (!wantBench || bench.player.variant !== contractWanted.variant)) stopBench();
+    if (wantBench) {
+      if (!bench) startBench();
+      if (bench) applyBench();
     }
+
+    if (musicBus && ctx) musicBus.vol.gain.setTargetAtTime(musicVolume, ctx.currentTime, 0.05);
   } catch {
     // ignore
   }
 }
 
-function startMusic(): void {
-  if (!ctx || !master || !noise) return;
+/** The shared end of both decks. Made once and kept. */
+function bus2(): { duck: GainNode; vol: GainNode } | null {
+  if (!ctx || !master) return null;
+  if (!musicBus) {
+    const duck = ctx.createGain();
+    const vol = ctx.createGain();
+    vol.gain.value = musicVolume;
+    duck.connect(vol).connect(master);
+    musicBus = { duck, vol };
+  }
+  return musicBus;
+}
+
+function startTheme(): void {
+  const out = bus2();
+  if (!ctx || !noise || !out) return;
   const ac = ctx;
   const levels = Object.fromEntries(MUSIC_LAYERS.map((l) => [l, mix[l]])) as Record<MusicLayer, number>;
   const player = new MusicPlayer(ac, noise, levels);
@@ -355,10 +450,7 @@ function startMusic(): void {
   filter.frequency.value = musicWanted === 'bed' ? BED_CUTOFF : OPEN_CUTOFF;
   const state = ac.createGain();
   state.gain.value = 0;
-  const duck = ac.createGain();
-  const vol = ac.createGain();
-  vol.gain.value = musicVolume;
-  player.out.connect(filter).connect(state).connect(duck).connect(vol).connect(master);
+  player.out.connect(filter).connect(state).connect(out.duck);
   player.start(ac.currentTime + 0.12);
   player.schedule(ac.currentTime + MUSIC_AHEAD);
   const timer = window.setInterval(() => {
@@ -368,35 +460,117 @@ function startMusic(): void {
       // ignore
     }
   }, 200);
-  music = { player, filter, state, duck, vol, timer };
+  theme = { player, filter, state, timer };
 }
 
-function stopMusic(): void {
-  const m = music;
-  music = null;
-  if (!m || !ctx) return;
+function startBench(): void {
+  const out = bus2();
+  if (!ctx || !noise || !out) return;
+  const ac = ctx;
+  const levels = Object.fromEntries(CONTRACT_LAYERS.map((l) => [l, mix[l]])) as Record<ContractLayer, number>;
+  const player = new ContractPlayer(ac, noise, levels, contractWanted.variant);
+  const filter = ac.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 0.5;
+  filter.frequency.value = 2600;
+  const state = ac.createGain();
+  state.gain.value = 0;
+  player.out.connect(filter).connect(state).connect(out.duck);
+  player.start(ac.currentTime + 0.12);
+  player.schedule(ac.currentTime + MUSIC_AHEAD);
+  const timer = window.setInterval(() => {
+    try {
+      if (ac.state === 'running') player.schedule(ac.currentTime + MUSIC_AHEAD);
+    } catch {
+      // ignore
+    }
+  }, 200);
+  bench = { player, filter, state, timer, phase: null, settled: false, back: 0 };
+}
+
+/** Put the contract music where the run is: its phase, and how close the lock bit is to flipping. */
+function applyBench(): void {
+  const b = bench;
+  if (!b || !ctx) return;
   try {
-    window.clearInterval(m.timer);
+    const { variant, phase } = contractWanted;
     const t = ctx.currentTime;
-    m.state.gain.setTargetAtTime(0, t, 0.25);
-    m.player.stop(t + 1.6);
-    window.setTimeout(() => {
-      try {
-        m.vol.disconnect();
-      } catch {
-        // ignore
-      }
-    }, 1800);
+    const changed = b.phase !== phase;
+    // The first mix after the deck starts is its fade in.
+    const first = b.phase === null;
+    if (changed) {
+      window.clearTimeout(b.back);
+      b.settled = false;
+      const from = b.phase;
+      b.phase = phase;
+      // A run that has just ended resolves or drops out, and the planning bed comes back by itself.
+      if ((phase === 'won' || phase === 'failed') && from !== null) {
+        b.player.resolve(phase, t + 0.05);
+        b.back = window.setTimeout(() => {
+          if (bench !== b) return;
+          b.settled = true;
+          applyBench();
+        }, RESULT_HOLD[phase] * 1000);
+      } else if (phase === 'won' || phase === 'failed') b.settled = true;
+    }
+    const over = phase === 'won' || phase === 'failed';
+    const m = contractMix(over && b.settled ? 'planning' : phase, contractIntensity, variant);
+    // A phase change is a move of the whole mix. A change of tension alone is quicker, and quickest when it lets go.
+    const fade = changed ? (phase === 'failed' ? 0.08 : 0.35) : over && b.settled ? 0.9 : 0.22;
+    b.state.gain.setTargetAtTime(CONTRACT_LEVEL * m.level, t, first ? CROSSFADE : changed ? Math.max(fade, 0.2) : 0.3);
+    b.filter.frequency.setTargetAtTime(m.cutoff, t, 0.4);
+    for (const layer of CONTRACT_LAYERS) {
+      const want = musicSolo ? (layer === musicSolo ? 1 : 0) : m.layers[layer];
+      b.player.setMode(layer, want, fade);
+    }
+    b.player.setPressure(musicSolo === 'benchTension' ? Math.max(m.edge, contractIntensity) : m.edge, m.tremolo);
   } catch {
     // ignore
   }
 }
 
+function fadeOut(deck: Deck<MusicPlayer | ContractPlayer>): void {
+  if (!ctx) return;
+  try {
+    window.clearInterval(deck.timer);
+    const t = ctx.currentTime;
+    deck.state.gain.cancelScheduledValues(t);
+    deck.state.gain.setTargetAtTime(0, t, CROSSFADE);
+    deck.player.stop(t + CROSSFADE * 5);
+    window.setTimeout(
+      () => {
+        try {
+          deck.state.disconnect();
+        } catch {
+          // ignore
+        }
+      },
+      CROSSFADE * 5000 + 300,
+    );
+  } catch {
+    // ignore
+  }
+}
+
+function stopTheme(): void {
+  const deck = theme;
+  theme = null;
+  if (deck) fadeOut(deck);
+}
+
+function stopBench(): void {
+  const deck = bench;
+  bench = null;
+  if (!deck) return;
+  window.clearTimeout(deck.back);
+  fadeOut(deck);
+}
+
 /** Pull the music down under something that matters (a flip, a stamp, a failed run) and let it back up. */
 export function duckMusic(seconds = 1): void {
-  if (!music || !ctx) return;
+  if (!musicBus || !ctx) return;
   try {
-    const g = music.duck.gain;
+    const g = musicBus.duck.gain;
     const t = ctx.currentTime;
     if (typeof g.cancelAndHoldAtTime === 'function') g.cancelAndHoldAtTime(t);
     else g.cancelScheduledValues(t);
