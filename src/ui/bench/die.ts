@@ -38,7 +38,7 @@ const VAULT_MS = 1300;
 /** Above this many ticks a second, single strikes blur into one hot, vibrating row. */
 const BLUR_SPEED = 30;
 
-const C = {
+export const C = {
   substrate: '#04080b',
   well: '#0a171b',
   wellRim: '#12313a',
@@ -51,8 +51,8 @@ const C = {
 };
 
 /** Teal liquid, darker to brighter, for the shimmer. */
-const TEAL = Array.from({ length: 12 }, (_, i) => `hsl(174 68% ${46 + i * 0.55}%)`);
-const TEAL_DEEP = Array.from({ length: 12 }, (_, i) => `hsl(176 74% ${33 + i * 0.45}%)`);
+export const TEAL = Array.from({ length: 12 }, (_, i) => `hsl(174 68% ${46 + i * 0.55}%)`);
+export const TEAL_DEEP = Array.from({ length: 12 }, (_, i) => `hsl(176 74% ${33 + i * 0.45}%)`);
 
 export interface DieGeometry {
   width: number;
