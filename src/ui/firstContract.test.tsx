@@ -301,7 +301,7 @@ describe('guided first contract', () => {
     expect(screen.getByText('This is the chip.')).toBeTruthy();
   });
 
-  it('can be skipped with the button or with Escape', async () => {
+  it('can be skipped with the button, or with Escape and then Enter', async () => {
     window.location.hash = '#/attack/first-hammer';
     render(<App />);
     click('Skip tutorial');
@@ -314,7 +314,11 @@ describe('guided first contract', () => {
     cleanup();
     render(<App />);
     expect(coach()).not.toBeNull();
+    // Escape asks first, and the tutorial is still there behind the question.
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(coach()).not.toBeNull();
+    expect(settings().tutorialDone).toBeUndefined();
+    fireEvent.keyDown(document.activeElement ?? window, { key: 'Enter' });
     expect(coach()).toBeNull();
     expect(settings().tutorialDone).toBe(true);
   });

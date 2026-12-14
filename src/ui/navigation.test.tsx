@@ -82,6 +82,10 @@ const escape = () => fireEvent.keyDown(window, { key: 'Escape' });
 const saved = (key: 'settings' | 'progress') => JSON.parse(localStorage.getItem(`hammer-time:${key}:v1`) ?? '{}');
 const panel = () => document.querySelector<HTMLElement>('dialog.settings');
 const pause = () => document.querySelector<HTMLElement>('dialog.pause');
+/** The small plate Escape puts up in the intro and the tutorial before it skips anything. */
+const skipPrompt = () => document.querySelector<HTMLElement>('dialog.skip-prompt');
+/** Enter, pressed on whatever has the focus, as the browser delivers it. */
+const enter = () => fireEvent.keyDown(document.activeElement ?? window, { key: 'Enter' });
 const manual = () => document.querySelector<HTMLElement>('.manual-dialog');
 const sheet = () => document.querySelector<HTMLElement>('.result-sheet');
 const inPause = (name: string | RegExp) => within(pause()!).getByRole('button', { name });
@@ -403,29 +407,132 @@ describe('what Escape closes first', () => {
     expect(inPanel().queryByRole('button', { name: 'Erase progress' })).toBeNull();
   });
 
-  it('skips the tutorial before it opens the pause menu', () => {
+  it('asks before it skips the tutorial: Enter skips, Escape again stays', () => {
     open('#/attack/first-hammer', {}, { muted: true, introSeen: true });
-    expect(document.querySelector('.coach')).not.toBeNull();
+    const coach = () => document.querySelector('.coach');
+    expect(coach()).not.toBeNull();
+
+    // One press only asks. Nothing is skipped and nothing is saved.
     escape();
-    expect(document.querySelector('.coach')).toBeNull();
+    expect(skipPrompt()).not.toBeNull();
+    expect(skipPrompt()!.textContent).toContain('Skip?');
+    expect(skipPrompt()!.textContent).toContain('the tutorial');
+    expect(coach()).not.toBeNull();
+    expect(saved('settings').tutorialDone).toBeUndefined();
+    // The key that skips has the focus, so Enter is all it takes.
+    expect(document.activeElement?.textContent).toMatch(/^Skip/);
+    // Space does not: it is the key a player hammers with, and a stray one must not skip. The press is swallowed.
+    expect(fireEvent.keyDown(document.activeElement!, { key: ' ' })).toBe(false);
+    expect(fireEvent.keyUp(document.activeElement!, { key: ' ' })).toBe(false);
+    expect(skipPrompt()).not.toBeNull();
+    expect(coach()).not.toBeNull();
+
+    // Escape again stays: the prompt goes, the tutorial is still teaching, and the pause menu has not opened.
+    escape();
+    expect(skipPrompt()).toBeNull();
+    expect(coach()).not.toBeNull();
     expect(pause()).toBeNull();
+    expect(saved('settings').tutorialDone).toBeUndefined();
+
+    // So does the Stay key, by a click or by Enter on it.
+    escape();
+    fireEvent.keyDown(within(skipPrompt()!).getByRole('button', { name: /^Stay/ }), { key: 'Enter' });
+    expect(coach()).not.toBeNull();
+    fireEvent.click(within(skipPrompt()!).getByRole('button', { name: /^Stay/ }));
+    expect(skipPrompt()).toBeNull();
+    expect(coach()).not.toBeNull();
+
+    // Escape, then Enter, skips.
+    escape();
+    enter();
+    expect(skipPrompt()).toBeNull();
+    expect(coach()).toBeNull();
     expect(saved('settings').tutorialDone).toBe(true);
+    // With the tutorial gone, Escape is the pause menu's again.
+    expect(pause()).toBeNull();
     escape();
     expect(pause()).not.toBeNull();
   });
 
-  it('skips the intro, and does nothing on a screen with nothing to close', async () => {
+  it('skips the tutorial at once from its own Skip button, with no prompt', () => {
+    open('#/attack/first-hammer', {}, { muted: true, introSeen: true });
+    click('Skip tutorial');
+    expect(skipPrompt()).toBeNull();
+    expect(document.querySelector('.coach')).toBeNull();
+    expect(saved('settings').tutorialDone).toBe(true);
+  });
+
+  it('keeps the tutorial keys quiet while the prompt is up', () => {
+    open('#/attack/first-hammer', {}, { muted: true, introSeen: true });
+    click(/Row 5, attacker/);
+    const before = runKey();
+    escape();
+    expect(skipPrompt()).not.toBeNull();
+    // Space would start the run and M would open the manual.
+    fireEvent.keyDown(window, { key: ' ' });
+    fireEvent.keyDown(window, { key: 'm' });
+    expect(manual()).toBeNull();
+    escape();
+    expect(skipPrompt()).toBeNull();
+    expect(runKey()).toBe(before);
+    // With the prompt gone, Space is the run key's again.
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(runKey()).not.toBe(before);
+  });
+
+  it('asks before it skips the intro, and does nothing on a screen with nothing to close', async () => {
+    // The intro takes presses closer together than a quarter of a second as one, so the clock moves on between them.
+    let clock = 0;
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 1000));
     open('#/intro/bug', cleared('first-hammer'));
-    expect(document.querySelector('.intro')).not.toBeNull();
+    const intro = () => document.querySelector('.intro');
+    const where = () => document.querySelector('.intro-where')!.textContent;
+    expect(intro()).not.toBeNull();
+    click(/^Next/);
+    const here = where();
+
+    // One press only asks.
     escape();
     await follow();
-    expect(document.querySelector('.intro')).toBeNull();
+    expect(skipPrompt()).not.toBeNull();
+    expect(skipPrompt()!.textContent).toContain('Skip?');
+    expect(intro()).not.toBeNull();
+    // The intro waits behind the prompt: its own keys do nothing.
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(where()).toBe(here);
+
+    // Escape again stays, on the same beat.
+    escape();
+    await follow();
+    expect(skipPrompt()).toBeNull();
+    expect(intro()).not.toBeNull();
+    expect(where()).toBe(here);
+    expect(window.location.hash).toBe('#/intro/bug');
+    // And the intro's keys work again.
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(where()).not.toBe(here);
+
+    // Escape, then Enter, skips.
+    escape();
+    enter();
+    await follow();
+    expect(skipPrompt()).toBeNull();
+    expect(intro()).toBeNull();
+
+    await go('#/intro/bug');
+    // The Skip button on the page is a deliberate press: it skips at once.
+    click(/^Skip intro/);
+    await follow();
+    expect(skipPrompt()).toBeNull();
+    expect(intro()).toBeNull();
 
     await go('#/bench');
     expect(escape()).toBe(true);
     expect(pause()).toBeNull();
     expect(panel()).toBeNull();
     expect(window.location.hash).toBe('#/bench');
+    now.mockRestore();
   });
 
   it('keeps the bench keys quiet while a menu is open', () => {

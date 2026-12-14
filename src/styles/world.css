@@ -4526,6 +4526,7 @@ a.where-step:hover {
 
 /* The pause menu and the settings panel: instrument panels, like the title's menu. */
 .pause,
+.skip-prompt,
 .settings {
   padding: 0;
   border: none;
@@ -4536,10 +4537,12 @@ a.where-step:hover {
   overflow: visible;
 }
 .pause::backdrop,
+.skip-prompt::backdrop,
 .settings::backdrop {
   background: rgba(3, 4, 8, 0.74);
 }
 .pause:focus,
+.skip-prompt:focus,
 .settings:focus,
 .manual-dialog:focus,
 .howto:focus {
@@ -4601,6 +4604,31 @@ a.where-step:hover {
   opacity: 0.8;
 }
 .pause-keys .keybtn {
+  height: 52px;
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+}
+/* Escape in the intro or the tutorial asks first: a small plate with two keys. */
+.skip-prompt .pause-panel {
+  width: min(360px, calc(100vw - 20px));
+  /* It stays a plate in the middle on a phone as well, where the pause menu is a sheet. */
+  padding: 22px 22px 24px;
+  border-radius: 10px;
+}
+.skip-prompt .pause-where {
+  margin-bottom: 12px;
+}
+.skip-keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+  width: 100%;
+}
+.skip-keys .keybtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   height: 52px;
   font-size: 0.95rem;
   letter-spacing: 0.12em;

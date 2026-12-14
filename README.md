@@ -45,7 +45,7 @@ It takes under a minute to learn and runs entirely in your browser: [rarya02.git
 | `Backspace` | Remove the last step of the pattern |
 | `H` | Ask PARITY for a hint |
 | `M` | Open the Field Manual |
-| `Esc` | Close whatever is on top: a callout, a dialog, the tutorial. With nothing open, pause and open the menu |
+| `Esc` | Close whatever is on top: a callout or a dialog. In the intro and the tutorial it asks before it skips: `Enter` skips, `Esc` again stays. With nothing open, pause and open the menu |
 
 ### Scoring
 

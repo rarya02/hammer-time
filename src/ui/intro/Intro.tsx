@@ -4,6 +4,7 @@ import { BenchBackdrop } from '../bench/BenchFrame';
 import { Intercom } from '../bench/Intercom';
 import { LAYER_GUIDE, useEscape } from '../escape';
 import { coarsePointer, useReducedMotion } from '../motion';
+import { SkipPrompt } from '../SkipPrompt';
 import { sfx } from '../sound';
 import { SCENES, type Live, type Stage } from './scenes';
 
@@ -41,7 +42,7 @@ function stepsFor(part: IntroPart): Step[] {
 /**
  * The intro: two short chapters, each a title card and a handful of beats,
  * one picture and one thought at a time. A click, a tap, Enter or Space
- * moves on. Skip is always there.
+ * moves on. Skip is always there, and Escape asks before it skips.
  */
 export function Intro({ part, handsOver, actOneClosed, onDone }: Props) {
   const steps = useMemo(() => stepsFor(part), [part]);
@@ -121,12 +122,17 @@ export function Intro({ part, handsOver, actOneClosed, onDone }: Props) {
   const handlers = useRef({ move, press });
   handlers.current = { move, press };
 
-  // Escape skips. It is the top-most thing here, and nothing sits under it.
-  useEscape(() => state.current.onDone(), true, LAYER_GUIDE);
+  // Escape asks whether to skip. Enter in the prompt skips, and Escape again stays.
+  const [asking, setAsking] = useState(false);
+  const askingRef = useRef(asking);
+  askingRef.current = asking;
+  useEscape(() => setAsking(true), !asking, LAYER_GUIDE);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      // While the prompt is up the keyboard is the prompt's, and the intro waits behind it.
+      if (askingRef.current) return;
       const onControl = e.target instanceof Element && e.target.closest('button, a') !== null;
       if ((e.key === 'Enter' || e.key === ' ') && !onControl) {
         // On a focused button these already do what the button does.
@@ -141,17 +147,17 @@ export function Intro({ part, handsOver, actOneClosed, onDone }: Props) {
 
   // A title card moves on by itself. Without motion it waits to be dismissed.
   useEffect(() => {
-    if (step.kind !== 'card' || reduced) return;
+    if (step.kind !== 'card' || reduced || asking) return;
     const timer = window.setTimeout(() => setAt((a) => (a === at ? Math.min(steps.length - 1, a + 1) : a)), CARD_MS);
     return () => window.clearTimeout(timer);
-  }, [at, step.kind, reduced, steps.length]);
+  }, [at, step.kind, reduced, steps.length, asking]);
 
   // While the player hammers, the refresh keeps coming round whether or not anything is pressed.
   useEffect(() => {
     if (!interactive) return;
     const timer = window.setInterval(() => {
       const r = race.current;
-      if (!r) return;
+      if (!r || askingRef.current) return;
       const beaten = r.beaten;
       if (r.advance(clock()) === 0) return;
       sfx.refresh();
@@ -263,6 +269,16 @@ export function Intro({ part, handsOver, actOneClosed, onDone }: Props) {
           </button>
         </div>
       </main>
+      {asking && (
+        <SkipPrompt
+          what={part === 'all' ? 'the intro' : 'this chapter'}
+          onSkip={() => {
+            setAsking(false);
+            onDone();
+          }}
+          onStay={() => setAsking(false)}
+        />
+      )}
     </div>
   );
 }

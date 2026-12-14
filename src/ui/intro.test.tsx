@@ -75,6 +75,12 @@ const fromMenu = (name: string | RegExp) => {
   fireEvent.click(menuButton());
   fireEvent.click(within(document.querySelector<HTMLElement>('dialog.game-menu')!).getByRole('button', { name }));
 };
+/** Escape asks whether to skip, and Enter on the question says yes. */
+const skipWithEscape = () => {
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(document.querySelector('dialog.skip-prompt')).not.toBeNull();
+  fireEvent.keyDown(document.activeElement ?? window, { key: 'Enter' });
+};
 const settings = () => JSON.parse(localStorage.getItem('hammer-time:settings:v1') ?? '{}');
 const save = (key: 'settings' | 'progress', value: unknown) => localStorage.setItem(`hammer-time:${key}:v1`, JSON.stringify(value));
 const title = () => document.querySelector('.title2')!;
@@ -466,7 +472,7 @@ describe('the intro', () => {
     expect(window.location.hash).toBe('#/attack/first-hammer');
   });
 
-  it('can be skipped at any point, with the button or with Escape', async () => {
+  it('can be skipped at any point, with the button or with Escape and then Enter', async () => {
     await playFromTitle();
     const steps = 2 + INTRO_BEATS.length;
     for (let i = 0; i < steps; i++) {
@@ -488,7 +494,7 @@ describe('the intro', () => {
       await playFromTitle();
       for (let i = 0; i < presses; i++) click(/^Next/);
       if (presses) fireEvent.keyDown(window, { key: ' ' });
-      fireEvent.keyDown(window, { key: 'Escape' });
+      skipWithEscape();
       await follow();
       expect(window.location.hash).toBe('#/attack/first-hammer');
       expect(settings().introSeen).toBe(true);
@@ -700,7 +706,7 @@ describe('the intro', () => {
     fromMenu(/^What is Rowhammer\?/);
     await follow();
     expect(window.location.hash).toBe('#/intro/bug');
-    fireEvent.keyDown(window, { key: 'Escape' });
+    skipWithEscape();
     await follow();
     expect(window.location.hash).toBe('#/');
     expect(settings().introSeen).toBeUndefined();
@@ -722,7 +728,7 @@ describe('the intro', () => {
     for (let i = 0; i < JOB.length; i++) click(/^Next/);
     expect(has(/^Start contract 01/)).toBe(false);
     expect(has(/^Done/)).toBe(true);
-    fireEvent.keyDown(window, { key: 'Escape' });
+    skipWithEscape();
     await follow();
     expect(window.location.hash).toBe('#/');
   });

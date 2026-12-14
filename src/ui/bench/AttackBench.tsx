@@ -7,6 +7,7 @@ import type { AttackLevel } from '../../levels';
 import { Simulation } from '../../sim';
 import { Announcer } from '../Announcer';
 import { LAYER_GUIDE, useEscape } from '../escape';
+import { SkipPrompt } from '../SkipPrompt';
 import { useGame } from '../game';
 import { useReducedMotion } from '../motion';
 import { sfx } from '../sound';
@@ -152,8 +153,9 @@ export function AttackBench({ level, number, next, tutorial = false }: Props) {
     },
     !sheetOpen,
   );
-  // Escape skips the tutorial while it is teaching. After that it opens the pause menu.
-  useEscape(() => endTutorial(false), guided, LAYER_GUIDE);
+  // Escape asks whether to skip the tutorial while it is teaching. After that it opens the pause menu.
+  const [askSkip, setAskSkip] = useState(false);
+  useEscape(() => setAskSkip(true), guided && !askSkip, LAYER_GUIDE);
 
   const frac = c.lockFraction();
   const flipped = c.outcome === 'breached';
@@ -308,6 +310,16 @@ export function AttackBench({ level, number, next, tutorial = false }: Props) {
         {!guided && defended && <DefenseUnit info={c.sim.defense.inspect()} on={on(3)} />}
         <Intercom lines={brief.pre} reaction={reaction} mood={mood} on={on(4)} actions={guided ? null : hints.buttons} />
         {guided && <Coach step={tut.step} controller={c} onNext={tut.next} onFinish={() => endTutorial(true)} onSkip={() => endTutorial(false)} />}
+        {guided && askSkip && (
+          <SkipPrompt
+            what="the tutorial"
+            onSkip={() => {
+              setAskSkip(false);
+              endTutorial(false);
+            }}
+            onStay={() => setAskSkip(false)}
+          />
+        )}
       </aside>
       </div>
     </BenchFrame>
