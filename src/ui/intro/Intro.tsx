@@ -119,8 +119,14 @@ export function Intro({ part, handsOver, actOneClosed, onDone }: Props) {
     }
     move(1);
   };
-  const handlers = useRef({ move, press });
-  handlers.current = { move, press };
+  /** True while a press still belongs to the hammering: before the flip, and for a moment after it. */
+  const racing = () => {
+    const r = race.current;
+    return state.current.interactive && !!r && (r.flippedAt === null || performance.now() - flippedAtMs.current < FLIP_HOLD_MS);
+  };
+  const spaceTaken = useRef(false);
+  const handlers = useRef({ move, press, racing });
+  handlers.current = { move, press, racing };
 
   // Escape asks whether to skip. Enter in the prompt skips, and Escape again stays.
   const [asking, setAsking] = useState(false);
@@ -134,6 +140,14 @@ export function Intro({ part, handsOver, actOneClosed, onDone }: Props) {
       // While the prompt is up the keyboard is the prompt's, and the intro waits behind it.
       if (askingRef.current) return;
       const onControl = e.target instanceof Element && e.target.closest('button, a') !== null;
+      // While the row is being hammered, Space hammers wherever the focus is. A player who clicked Next to get
+      // here has the focus on that button, and Space there would walk past the beat they were just told to do.
+      if (e.key === ' ' && onControl && handlers.current.racing()) {
+        e.preventDefault();
+        spaceTaken.current = true;
+        handlers.current.press();
+        return;
+      }
       if ((e.key === 'Enter' || e.key === ' ') && !onControl) {
         // On a focused button these already do what the button does.
         e.preventDefault();
@@ -141,8 +155,18 @@ export function Intro({ part, handsOver, actOneClosed, onDone }: Props) {
       } else if (e.key === 'ArrowRight') handlers.current.move(1);
       else if (e.key === 'ArrowLeft') handlers.current.move(-1);
     };
+    // A button answers Space when the key comes up, so a press that was taken for hammering is stopped there as well.
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== ' ' || !spaceTaken.current) return;
+      spaceTaken.current = false;
+      e.preventDefault();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+    };
   }, []);
 
   // A title card moves on by itself. Without motion it waits to be dismissed.

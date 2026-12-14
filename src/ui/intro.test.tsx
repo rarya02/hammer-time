@@ -593,6 +593,31 @@ describe('the intro', () => {
       expect(race()).toBeNull();
     });
 
+    it('hammers on Space even with the focus on Next, where a click to get here leaves it', () => {
+      openAtTheRace();
+      // The player clicked Next to reach this beat, so that button has the focus. Then the prompt says: press Space.
+      const next = button(/^Next/);
+      next.focus();
+      const pressOnNext = (after = 150) => {
+        clock += after;
+        // Both halves of the press are swallowed, so the button never clicks itself.
+        expect(fireEvent.keyDown(next, { key: ' ' })).toBe(false);
+        expect(fireEvent.keyUp(next, { key: ' ' })).toBe(false);
+      };
+      for (let i = 0; i < RACE.need - 1; i++) pressOnNext();
+      expect(line()).toBe(BUG[HAMMER].text);
+      expect(race()).toBe('hammering');
+      pressOnNext();
+      expect(race()).toBe('flipped');
+      // The presses right behind the flip are still the hammering's.
+      pressOnNext(100);
+      expect(line()).toBe(BUG[HAMMER].text);
+      // After that, Space on the button is the button's own again.
+      clock += 2000;
+      expect(fireEvent.keyDown(next, { key: ' ' })).toBe(true);
+      expect(fireEvent.keyUp(next, { key: ' ' })).toBe(true);
+    });
+
     it('is won in one window by a player who is fast from the start', () => {
       openAtTheRace();
       for (let i = 0; i < RACE.need - 1; i++) space(150);
