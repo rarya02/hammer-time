@@ -4,35 +4,27 @@
  * moment of the run should hear, and contractPlayer.ts turns that into audio.
  *
  * It belongs to the same soundtrack as the title theme and is played on the
- * same instruments: a low drone, held chords, a struck glass melody and the
- * soft tick of a hammer across the room. It is its own piece all the same.
+ * same instruments, in A minor, the key a fifth above the title's D minor,
+ * at 83 beats a minute. But where the title is a piece of music, this is a
+ * bed to work over, and there is very little in it.
  *
- *  - The title is in D minor. This is in A minor, the key a fifth above,
- *    which shares six of its seven notes. Going in to a contract is a step
- *    away from home, and coming back to the title is the step home.
- *  - The title drifts at 56 beats a minute and its tick comes and goes. This
- *    moves at 83, and the tick is its backbone: a steady pulse that never
- *    stops, on the first and third beat of every bar.
- *  - The melody is its own. Where the title's moves by step, this one taps:
- *    a note struck two or three times, the way a row is hammered, and then
- *    a leap. Once in each cycle it opens with the three rising notes that
- *    open the title's melody, and then goes its own way.
+ *  - The core is a low drone and a soft pulse: one tick on the first beat of
+ *    the bar and one on the third, and nothing else.
+ *  - There is no melody and there are no chords. Now and then one struck
+ *    note, or two, and then a long stretch of drone and pulse alone.
+ *  - A run adds the other two beats, and a single held note over the drone.
  *
- * It follows the run by tightening, not by getting louder:
+ * So what a player hears changing is the run itself. As the lock bit leaks
+ * the pulse divides, into eighths and then into sixteenths, the tick climbs
+ * in pitch as a draining cell does in the title, and the filters open. A
+ * refresh fills the bit back up and all of it lets go at once. It tightens.
+ * It does not get louder.
  *
- *  - Planning is sparse: the drone, the chords, the slow pulse and the
- *    melody.
- *  - A run fills it in: the other two beats of the bar, and a higher note
- *    in each chord.
- *  - As the lock bit leaks the pulse divides, into eighths and then into
- *    sixteenths, the tick climbs in pitch as a draining cell does in the
- *    title, and the filters open. A refresh fills the bit back up and all of
- *    it lets go at once.
- *
- * Three variants on the one piece. Act 1 pushes, with notes that land
- * between the beats. Act 2, where the player defends, leans on the major
- * chords of the key and puts every note on a beat. The Wall has no thirds
- * in its chords, a hollow tone, a bell for a melody and long gaps.
+ * Three light variants on the one bed. Act 1 puts its few notes between the
+ * beats. Act 2, where the player defends, puts them on the beat at even
+ * distances, holds the plain fifth, and its pulse divides once and no
+ * further. The Wall has a bell, high up and rare, a hollow held tone and
+ * half the strikes.
  */
 
 /** Seconds per step (a sixteenth note): 83 beats a minute. */
@@ -46,8 +38,11 @@ export const CONTRACT_THEME = {
   tonic: 'A',
   mode: 'minor',
   bpm: 60 / (CONTRACT_STEP * 4),
-  instruments: ['drone', 'held chords', 'melody', 'tick'],
+  instruments: ['drone', 'tick', 'a struck note now and then', 'one held note in a run'],
 } as const;
+
+/** The drone: a low A, the same A as a sine under it, and the E above. The title's is the same instrument on D. */
+export const CONTRACT_DRONE = { root: 55, sub: 55, fifth: 82.41 } as const;
 
 export type ContractVariant = 'attack' | 'defend' | 'wall';
 export const CONTRACT_VARIANTS: readonly ContractVariant[] = ['attack', 'defend', 'wall'];
@@ -67,9 +62,9 @@ export type Tier = 0 | 1 | 2 | 3;
 export type ContractEvent =
   /** Where the drone should drift to over this bar. */
   | { kind: 'drone'; layer: 'benchDrone'; at: number; cutoff: number; fifth: number }
-  /** One held chord tone. `run` tones are only heard while a run is going. */
-  | { kind: 'pad'; layer: 'benchPad'; at: number; freq: number; dur: number; gain: number; run: boolean }
-  /** One melody note. */
+  /** The one held note. It is only heard while a run is going. */
+  | { kind: 'pad'; layer: 'benchPad'; at: number; freq: number; dur: number; gain: number }
+  /** One struck note. */
   | { kind: 'note'; layer: 'benchMelody'; at: number; freq: number; dur: number; gain: number }
   /** One soft strike of the pulse. */
   | { kind: 'tick'; layer: 'benchPulse' | 'benchTension'; at: number; gain: number; tier: Tier; high: boolean };
@@ -77,7 +72,6 @@ export type ContractEvent =
 /** A natural minor, as semitones above A. */
 const SCALE = [0, 2, 3, 5, 7, 8, 10];
 const A4 = 440;
-const A2 = 110;
 
 /** Frequency of a scale degree. 0 is A4, 7 is A5, -3 is E4. */
 export function contractDegree(degree: number): number {
@@ -86,205 +80,82 @@ export function contractDegree(degree: number): number {
   return A4 * 2 ** (semis / 12);
 }
 
-const semi = (n: number) => A2 * 2 ** (n / 12);
+/** A figure: one struck note or two, inside one bar. Each is [step, scale degree, length in steps]. */
+type Figure = readonly (readonly [number, number, number])[];
 
-type ChordName = 'Am' | 'F' | 'Dm' | 'C' | 'G' | 'Em' | 'Esus' | 'A5' | 'G5' | 'F5' | 'E5' | 'D5';
+/** Act 1. Mostly the fifth and the home note, and they land between the beats. */
+const ATTACK_FIGURES: readonly Figure[] = [
+  // The fifth, struck twice: a row being hammered.
+  [[2, -3, 3], [5, -3, 10]],
+  [[6, 0, 10]],
+  // Up a fourth, to home.
+  [[2, -3, 4], [6, 0, 10]],
+  // A step down that does not settle.
+  [[3, 2, 5], [8, 1, 8]],
+  [[10, -3, 6]],
+  [[6, 4, 10]],
+];
 
-interface Chord {
-  /** The held tones, as semitones above A2. */
-  tones: readonly number[];
-  /** One more, higher, that a run adds. */
-  more: number;
-}
+/** Act 2. The same few notes, on the beat, a half note apart. */
+const DEFEND_FIGURES: readonly Figure[] = [
+  [[0, 0, 16]],
+  [[0, -3, 8], [8, -3, 8]],
+  [[0, -3, 8], [8, 0, 8]],
+  [[0, 2, 16]],
+  [[0, 0, 8], [8, 0, 8]],
+];
 
-/** Act 1 voices every chord over the A of the drone, as the title voices its own over D. */
-const OVER_A: Partial<Record<ChordName, Chord>> = {
-  // The home chord closes on its own root, so A is the note heard most.
-  Am: { tones: [0, 7, 15], more: 24 },
-  F: { tones: [0, 8, 15], more: 20 },
-  Dm: { tones: [0, 5, 8, 12], more: 17 },
-  C: { tones: [3, 7, 10], more: 15 },
-  G: { tones: [2, 5, 10], more: 17 },
-  Em: { tones: [7, 10, 14], more: 19 },
-  Esus: { tones: [2, 7, 12], more: 19 },
-};
-/** Act 2 sets each chord on its own root, higher up: plainer and warmer. */
-const ROOTED: Partial<Record<ChordName, Chord>> = {
-  Am: { tones: [0, 7, 15], more: 19 },
-  F: { tones: [8, 12, 15], more: 20 },
-  Dm: { tones: [5, 12, 20], more: 24 },
-  C: { tones: [3, 10, 15], more: 19 },
-  G: { tones: [10, 14, 17], more: 22 },
-};
-/** The Wall has no thirds: every chord is a note, its fifth and its octave. */
-const BARE: Partial<Record<ChordName, Chord>> = {
-  A5: { tones: [0, 7, 12], more: 24 },
-  G5: { tones: [-2, 5, 10], more: 17 },
-  F5: { tones: [-4, 3, 8], more: 15 },
-  E5: { tones: [-5, 2, 7], more: 14 },
-  D5: { tones: [5, 12, 17], more: 24 },
-};
-
-/** A melody note: [step within the two bar phrase, scale degree, length in steps]. */
-type Motif = readonly (readonly [number, number, number])[];
-type Pools = Partial<Record<ChordName, readonly Motif[]>>;
-
-/**
- * The nod to the title. Its melody opens on three notes rising by step, long,
- * short, long. This is the same three in this key and at this pace, heard
- * once in a cycle, and then it leaps away and taps where the title would
- * have gone on.
- */
-const NOD: Motif = [[4, 0, 8], [12, 1, 4], [16, 2, 6], [22, 4, 4], [26, 4, 6]];
-
-/**
- * Act 1. Short phrases for each chord, two bars long and mostly silence. The
- * first of each is the piece's own figure: one note struck three times, a
- * dotted eighth apart, and then a rise.
- */
-const ATTACK_MOTIFS: Pools = {
-  Am: [
-    [[0, -3, 3], [3, -3, 3], [6, -3, 4], [12, 0, 14]],
-    [[2, 0, 4], [8, 0, 4], [14, 2, 6], [22, 1, 10]],
-    [[0, -3, 6], [6, -1, 6], [12, 0, 6], [20, 0, 10]],
-    [[4, 2, 3], [7, 2, 5], [16, 4, 12]],
-    [[8, -3, 8], [16, 1, 14]],
-  ],
-  F: [
-    [[0, -2, 3], [3, -2, 3], [6, -2, 4], [12, 0, 14]],
-    [[2, 2, 4], [8, 2, 4], [14, 0, 6], [22, 2, 10]],
-    [[0, 0, 6], [6, 2, 6], [12, 2, 12]],
-    [[8, -2, 8], [16, 2, 14]],
-  ],
-  Dm: [
-    [[0, -4, 3], [3, -4, 3], [6, -4, 4], [12, -2, 14]],
-    [[2, 0, 4], [8, 0, 4], [14, 3, 6], [22, 2, 10]],
-    [[0, -2, 6], [6, 0, 6], [12, 0, 12]],
-    [[4, 3, 3], [7, 3, 5], [16, 0, 12]],
-  ],
-  C: [
-    [[0, -3, 3], [3, -3, 3], [6, -3, 4], [12, -1, 14]],
-    [[2, -1, 4], [8, -1, 4], [14, 2, 6], [22, 4, 10]],
-    [[0, 2, 6], [6, 4, 6], [12, 4, 12]],
-  ],
-  G: [
-    [[0, -1, 3], [3, -1, 3], [6, -1, 4], [12, 1, 14]],
-    [[2, 1, 4], [8, 1, 4], [14, 3, 6], [22, 1, 10]],
-    [[0, -4, 6], [6, -1, 6], [12, -1, 12]],
-  ],
-  Em: [
-    [[0, -3, 3], [3, -3, 3], [6, -3, 4], [12, -1, 6], [20, 1, 10]],
-    [[2, 1, 4], [8, 1, 4], [14, -1, 6], [22, -3, 10]],
-    [[4, -3, 8], [14, 1, 14]],
-  ],
-  Esus: [
-    [[0, -3, 3], [3, -3, 3], [6, -3, 4], [12, 0, 6], [20, 1, 10]],
-    [[2, 1, 4], [8, 1, 4], [14, 0, 14]],
-    [[0, 0, 8], [10, 1, 8], [20, 1, 10]],
-  ],
-};
-
-/** Act 2. The same tapping, slowed to half notes, and every one of them on a beat. */
-const DEFEND_MOTIFS: Pools = {
-  F: [
-    [[0, 0, 8], [8, 0, 8], [16, 2, 16]],
-    [[0, 2, 8], [8, -2, 8], [16, -2, 16]],
-    [[8, 0, 8], [16, 0, 8], [24, -2, 8]],
-  ],
-  C: [
-    [[0, -1, 8], [8, -1, 8], [16, 2, 16]],
-    [[0, 2, 8], [8, -1, 8], [16, -1, 16]],
-    [[8, -3, 8], [16, -3, 8], [24, -1, 8]],
-  ],
-  G: [
-    [[0, 1, 8], [8, 1, 8], [16, 3, 16]],
-    [[0, 3, 8], [8, -1, 8], [16, -1, 16]],
-    [[8, -1, 8], [16, -1, 8], [24, 1, 8]],
-  ],
-  Am: [
-    [[0, 0, 8], [8, 0, 8], [16, 4, 16]],
-    [[0, 4, 8], [8, 0, 8], [16, 0, 16]],
-    [[8, -3, 8], [16, -3, 8], [24, 0, 8]],
-  ],
-  Dm: [
-    [[0, 0, 8], [8, 0, 8], [16, 3, 16]],
-    [[0, 3, 8], [8, 0, 8], [16, 0, 16]],
-    [[8, -2, 8], [16, -2, 8], [24, 0, 8]],
-  ],
-};
-
-/** The Wall. A bell, high up: one note tolled twice, or a fall of a fourth. Never a third. */
-const WALL_MOTIFS: Pools = {
-  A5: [
-    [[4, 4, 12], [20, 4, 10]],
-    [[0, 7, 10], [12, 4, 16]],
-    [[8, 0, 6], [14, 0, 14]],
-  ],
-  G5: [
-    [[4, 3, 12], [20, 3, 10]],
-    [[0, 6, 10], [12, 3, 16]],
-  ],
-  F5: [
-    [[4, 2, 12], [20, 2, 10]],
-    [[0, 5, 10], [12, 2, 16]],
-  ],
-  E5: [
-    [[4, 1, 12], [20, 1, 10]],
-    [[0, 4, 10], [12, 1, 16]],
-  ],
-  D5: [
-    [[4, 0, 12], [20, 0, 10]],
-    [[0, 3, 10], [12, 0, 16]],
-  ],
-};
+/** The Wall. A bell, high up: the fifth, the octave, a fall of a fourth. Never a third. */
+const WALL_FIGURES: readonly Figure[] = [
+  [[0, 4, 16]],
+  [[0, 7, 12], [12, 4, 4]],
+  [[4, 0, 12]],
+  [[0, 4, 10], [10, 4, 6]],
+];
 
 /** A strike of the pulse: [step, loudness 0 to 1, tier, 1 for the higher of the two rows]. */
 type Strike = readonly [number, number, Tier, 0 | 1];
 
-/** What a section adds to the backbone, so no two stretches tick quite alike. It is always soft, and always tier 0. */
-type Lilt = 'plain' | 'pickup' | 'lilt';
-const LILTS: Record<Lilt, readonly Strike[]> = {
-  plain: [],
-  pickup: [[14, 0.45, 0, 0]],
-  lilt: [[6, 0.4, 0, 0]],
-};
-
 interface Section {
-  /** One chord for every two bars. */
-  chords: readonly [ChordName, ChordName, ChordName, ChordName];
-  /** Chance that a two bar phrase has melody in it. */
-  melody: number;
-  lilt: Lilt;
-  /** Where the drone's filter and its fifth drift to. */
+  /** Where the drone's filter and its fifth drift to. This slow drift is most of what tells one stretch from the next. */
   cutoff: number;
   fifth: number;
-  pad: number;
-  /** The first phrase of this section is the nod to the title. */
-  nod?: boolean;
+  /** The bar of this section a figure falls in, or null for a section of drone and pulse alone. */
+  figure: number | null;
+  /** Which of the four pairs of bars the held note of a run sounds in. It breathes out now and then. */
+  held: readonly [boolean, boolean, boolean, boolean];
 }
 
 interface Score {
   form: readonly Section[];
-  chords: Partial<Record<ChordName, Chord>>;
-  motifs: Pools;
+  figures: readonly Figure[];
+  /** The one note a run holds over the drone, as a scale degree. */
+  hold: number;
+  /** Whether a figure may fall a bar early or late, so the gaps are never quite the same. */
+  loose: boolean;
   pulse: readonly Strike[];
 }
 
+const Y = true;
+const N = false;
+
 const SCORES: Record<ContractVariant, Score> = {
-  // Act 1: the player attacks. It opens nearly empty, builds, breathes in the middle with no melody, builds again and thins out.
+  // Act 1: the player attacks. A figure about every half a minute, never quite where the last cycle had it.
   attack: {
     form: [
-      { chords: ['Am', 'Am', 'F', 'Am'], melody: 0, lilt: 'plain', cutoff: 180, fifth: 0.2, pad: 0.8 },
-      { chords: ['Am', 'G', 'F', 'Em'], melody: 0.6, lilt: 'plain', cutoff: 210, fifth: 0.4, pad: 0.9, nod: true },
-      { chords: ['Am', 'C', 'Dm', 'Esus'], melody: 1, lilt: 'pickup', cutoff: 240, fifth: 0.7, pad: 1 },
-      { chords: ['F', 'G', 'Am', 'Am'], melody: 0.5, lilt: 'lilt', cutoff: 260, fifth: 0.9, pad: 1 },
-      { chords: ['Dm', 'Am', 'F', 'Esus'], melody: 0, lilt: 'plain', cutoff: 200, fifth: 1, pad: 1.1 },
-      { chords: ['Am', 'G', 'F', 'Em'], melody: 1, lilt: 'pickup', cutoff: 250, fifth: 0.6, pad: 1 },
-      { chords: ['Dm', 'F', 'C', 'G'], melody: 0.8, lilt: 'lilt', cutoff: 270, fifth: 0.8, pad: 1 },
-      { chords: ['Am', 'Em', 'F', 'Am'], melody: 0.3, lilt: 'plain', cutoff: 190, fifth: 0.3, pad: 0.85 },
+      { cutoff: 180, fifth: 0.2, figure: null, held: [Y, Y, Y, N] },
+      { cutoff: 210, fifth: 0.4, figure: 2, held: [Y, Y, Y, N] },
+      { cutoff: 240, fifth: 0.7, figure: 5, held: [Y, Y, N, Y] },
+      { cutoff: 260, fifth: 0.9, figure: 6, held: [Y, Y, Y, N] },
+      { cutoff: 200, fifth: 1, figure: null, held: [N, Y, Y, Y] },
+      { cutoff: 250, fifth: 0.6, figure: 1, held: [Y, Y, Y, N] },
+      { cutoff: 270, fifth: 0.8, figure: 4, held: [Y, N, Y, Y] },
+      { cutoff: 190, fifth: 0.3, figure: 6, held: [Y, Y, Y, N] },
     ],
-    chords: OVER_A,
-    motifs: ATTACK_MOTIFS,
+    figures: ATTACK_FIGURES,
+    // The minor third: the darkest note of the key.
+    hold: -5,
+    loose: true,
     pulse: [
       [0, 1, 0, 0], [8, 0.8, 0, 0],
       [4, 0.7, 1, 0], [12, 0.7, 1, 0],
@@ -293,40 +164,43 @@ const SCORES: Record<ContractVariant, Score> = {
       [1, 0.3, 3, 1], [3, 0.35, 3, 1], [5, 0.3, 3, 1], [7, 0.35, 3, 1], [9, 0.3, 3, 1], [11, 0.35, 3, 1], [13, 0.3, 3, 1], [15, 0.4, 3, 1],
     ],
   },
-  // Act 2: the player defends. The major chords of the key lead, the pulse never varies, and it divides once and no further.
+  // Act 2: the player defends. A figure in the same bar of each section, the plain fifth held, and the pulse divides once and no further.
   defend: {
     form: [
-      { chords: ['F', 'C', 'Am', 'Am'], melody: 0, lilt: 'plain', cutoff: 190, fifth: 0.4, pad: 0.85 },
-      { chords: ['F', 'C', 'G', 'Am'], melody: 0.6, lilt: 'plain', cutoff: 210, fifth: 0.5, pad: 0.95 },
-      { chords: ['Am', 'F', 'C', 'G'], melody: 1, lilt: 'plain', cutoff: 230, fifth: 0.7, pad: 1 },
-      { chords: ['Dm', 'Am', 'F', 'C'], melody: 0.5, lilt: 'plain', cutoff: 240, fifth: 0.8, pad: 1 },
-      { chords: ['F', 'G', 'Am', 'Am'], melody: 0, lilt: 'plain', cutoff: 200, fifth: 0.9, pad: 1.1 },
-      { chords: ['C', 'G', 'Am', 'F'], melody: 1, lilt: 'plain', cutoff: 230, fifth: 0.6, pad: 1 },
-      { chords: ['F', 'C', 'G', 'Am'], melody: 0.8, lilt: 'plain', cutoff: 240, fifth: 0.7, pad: 1 },
-      { chords: ['Dm', 'F', 'Am', 'Am'], melody: 0.3, lilt: 'plain', cutoff: 195, fifth: 0.4, pad: 0.9 },
+      { cutoff: 190, fifth: 0.4, figure: null, held: [Y, Y, Y, Y] },
+      { cutoff: 210, fifth: 0.5, figure: 4, held: [Y, Y, Y, N] },
+      { cutoff: 230, fifth: 0.7, figure: 4, held: [Y, Y, Y, Y] },
+      { cutoff: 240, fifth: 0.8, figure: 4, held: [Y, Y, Y, N] },
+      { cutoff: 200, fifth: 0.9, figure: null, held: [Y, Y, Y, Y] },
+      { cutoff: 230, fifth: 0.6, figure: 4, held: [Y, Y, Y, N] },
+      { cutoff: 240, fifth: 0.7, figure: 4, held: [Y, Y, Y, Y] },
+      { cutoff: 195, fifth: 0.4, figure: 4, held: [Y, Y, Y, N] },
     ],
-    chords: ROOTED,
-    motifs: DEFEND_MOTIFS,
+    figures: DEFEND_FIGURES,
+    hold: -3,
+    loose: false,
     pulse: [
       [0, 1, 0, 0], [8, 0.85, 0, 0],
       [4, 0.75, 1, 0], [12, 0.75, 1, 0],
       [2, 0.45, 2, 0], [6, 0.45, 2, 0], [10, 0.45, 2, 0], [14, 0.45, 2, 0],
     ],
   },
-  // The Wall: bare fifths over a drone that is mostly fifth, half the strikes, and a long way from one bell to the next.
+  // The Wall: a drone that is mostly fifth, half the strikes, a bell every three quarters of a minute, and a held tone that is there half the time.
   wall: {
     form: [
-      { chords: ['A5', 'A5', 'G5', 'A5'], melody: 0, lilt: 'plain', cutoff: 150, fifth: 0.9, pad: 0.8 },
-      { chords: ['A5', 'F5', 'G5', 'A5'], melody: 0.5, lilt: 'plain', cutoff: 165, fifth: 1.1, pad: 0.9 },
-      { chords: ['D5', 'A5', 'F5', 'E5'], melody: 0.7, lilt: 'plain', cutoff: 180, fifth: 1.2, pad: 1 },
-      { chords: ['A5', 'G5', 'A5', 'A5'], melody: 0, lilt: 'plain', cutoff: 160, fifth: 1.3, pad: 1 },
-      { chords: ['F5', 'G5', 'A5', 'A5'], melody: 0.6, lilt: 'plain', cutoff: 175, fifth: 1.1, pad: 1 },
-      { chords: ['D5', 'F5', 'E5', 'A5'], melody: 0.8, lilt: 'plain', cutoff: 185, fifth: 1.2, pad: 1 },
-      { chords: ['A5', 'A5', 'F5', 'G5'], melody: 0.4, lilt: 'plain', cutoff: 170, fifth: 1, pad: 0.9 },
-      { chords: ['A5', 'E5', 'A5', 'A5'], melody: 0, lilt: 'plain', cutoff: 150, fifth: 0.9, pad: 0.8 },
+      { cutoff: 150, fifth: 0.9, figure: null, held: [Y, Y, N, N] },
+      { cutoff: 165, fifth: 1.1, figure: 4, held: [Y, Y, N, N] },
+      { cutoff: 180, fifth: 1.2, figure: null, held: [N, Y, Y, N] },
+      { cutoff: 160, fifth: 1.3, figure: 5, held: [Y, Y, N, N] },
+      { cutoff: 175, fifth: 1.1, figure: null, held: [N, N, Y, Y] },
+      { cutoff: 185, fifth: 1.2, figure: 4, held: [Y, Y, N, N] },
+      { cutoff: 170, fifth: 1, figure: null, held: [N, Y, Y, N] },
+      { cutoff: 150, fifth: 0.9, figure: 2, held: [Y, Y, N, N] },
     ],
-    chords: BARE,
-    motifs: WALL_MOTIFS,
+    figures: WALL_FIGURES,
+    // The fifth, an octave up, with nothing in it but the note.
+    hold: 4,
+    loose: true,
     pulse: [
       [0, 1, 0, 1], [8, 0.7, 0, 1],
       [12, 0.6, 1, 1],
@@ -355,46 +229,39 @@ function rng(seed: number): () => number {
 
 const SEEDS: Record<ContractVariant, number> = { attack: 101, defend: 211, wall: 307 };
 
-/** The phrase for each pair of bars in a section, or null for none. Decided once per section, so both bars of a phrase agree. */
-function phrases(variant: ContractVariant, sectionNumber: number): (Motif | null)[] {
+/**
+ * Which figure of the pool each section of one time round the form plays, or
+ * -1 for none. They are drawn in order, so no figure is heard twice running.
+ */
+function draw(variant: ContractVariant, cycle: number): number[] {
   const score = SCORES[variant];
-  const section = score.form[sectionNumber % score.form.length];
-  const rand = rng(sectionNumber * 7919 + SEEDS[variant]);
+  const rand = rng(cycle * 7919 + SEEDS[variant]);
   let last = -1;
-  return section.chords.map((chord, i) => {
-    const pool = score.motifs[chord]!;
-    const play = rand() < section.melody;
-    let pick = Math.floor(rand() * pool.length);
-    if (pick === last) pick = (pick + 1) % pool.length;
-    // Heard once in each time round the form, and always in the same place.
-    if (section.nod && i === 0) return NOD;
-    // A melodic section never opens on silence: its first phrase always speaks.
-    const speaks = play || (section.melody >= 0.5 && i === 0);
-    if (!speaks) return null;
+  return score.form.map((section) => {
+    if (section.figure === null) return -1;
+    let pick = Math.floor(rand() * score.figures.length);
+    if (pick === last) pick = (pick + 1) % score.figures.length;
     last = pick;
-    return pool[pick];
+    return pick;
   });
 }
 
-/** The chord under a bar. */
-export function contractChord(variant: ContractVariant, bar: number): string {
+/** The figure a section plays and the bar it falls in, or null. Decided once per section, so it can be asked from any bar. */
+function figureOf(variant: ContractVariant, sectionNumber: number): { bar: number; figure: Figure } | null {
   const score = SCORES[variant];
-  const section = score.form[Math.floor(bar / CONTRACT_SECTION_BARS) % score.form.length];
-  return section.chords[Math.floor((bar % CONTRACT_SECTION_BARS) / 2)];
+  const index = sectionNumber % score.form.length;
+  const cycle = Math.floor(sectionNumber / score.form.length);
+  const section = score.form[index];
+  if (section.figure === null) return null;
+  // The first time round it is exactly as written. After that a figure may fall a bar early or late.
+  const drift = score.loose && cycle > 0 ? Math.floor(rng(sectionNumber * 15485863 + SEEDS[variant])() * 3) - 1 : 0;
+  const bar = Math.max(0, Math.min(CONTRACT_SECTION_BARS - 1, section.figure + drift));
+  return { bar, figure: score.figures[draw(variant, cycle)[index]] };
 }
 
-const pitches = (motif: Motif) => motif.map(([, degree]) => contractDegree(degree));
-
-/** Every phrase a variant's melody can play, as frequencies in order. For tests that compare melodies. */
-export function contractPhrases(variant: ContractVariant): number[][] {
-  const score = SCORES[variant];
-  const all = Object.values(score.motifs).flatMap((pool) => pool.map(pitches));
-  return score.form.some((s) => s.nod) ? [...all, pitches(NOD)] : all;
-}
-
-/** The one phrase that opens the way the title's melody does. */
-export function contractNod(): number[] {
-  return pitches(NOD);
+/** Every figure a variant can play, as frequencies in order. For tests. */
+export function contractFigures(variant: ContractVariant): number[][] {
+  return SCORES[variant].figures.map((figure) => figure.map(([, degree]) => contractDegree(degree)));
 }
 
 /** Everything that starts in one bar. Times are seconds from the start of the bar. */
@@ -403,29 +270,23 @@ export function composeContractBar(variant: ContractVariant, bar: number): Contr
   const sectionNumber = Math.floor(bar / CONTRACT_SECTION_BARS);
   const section = score.form[sectionNumber % score.form.length];
   const inSection = bar % CONTRACT_SECTION_BARS;
-  const pair = Math.floor(inSection / 2);
-  const firstOfPhrase = inSection % 2 === 0;
-  const chord = score.chords[section.chords[pair]]!;
   const rand = rng(bar * 104729 + SEEDS[variant]);
   const events: ContractEvent[] = [];
 
   events.push({ kind: 'drone', layer: 'benchDrone', at: 0, cutoff: section.cutoff, fifth: section.fifth });
 
-  if (firstOfPhrase) {
-    // The chord swells in and is held for both bars. A run adds one more tone on top.
-    for (const s of chord.tones) events.push({ kind: 'pad', layer: 'benchPad', at: 0, freq: semi(s), dur: CONTRACT_BAR * 2, gain: Math.min(1, section.pad * 0.9), run: false });
-    events.push({ kind: 'pad', layer: 'benchPad', at: 0, freq: semi(chord.more), dur: CONTRACT_BAR * 2, gain: 0.6, run: true });
+  // One note, swelled in and held for two bars. Only a run lets it through.
+  if (inSection % 2 === 0 && section.held[inSection / 2]) {
+    events.push({ kind: 'pad', layer: 'benchPad', at: 0, freq: contractDegree(score.hold), dur: CONTRACT_BAR * 2, gain: 1 });
   }
 
-  const motif = phrases(variant, sectionNumber)[pair];
-  if (motif) {
-    const offset = firstOfPhrase ? 0 : CONTRACT_STEPS_PER_BAR;
-    for (const [step, degree, len] of motif) {
-      if (step < offset || step >= offset + CONTRACT_STEPS_PER_BAR) continue;
+  const placed = figureOf(variant, sectionNumber);
+  if (placed && placed.bar === inSection) {
+    for (const [step, degree, len] of placed.figure) {
       events.push({
         kind: 'note',
         layer: 'benchMelody',
-        at: (step - offset) * CONTRACT_STEP,
+        at: step * CONTRACT_STEP,
         freq: contractDegree(degree),
         dur: Math.max(1.3, len * CONTRACT_STEP * 1.6),
         gain: 0.8 + rand() * 0.2,
@@ -434,12 +295,9 @@ export function composeContractBar(variant: ContractVariant, bar: number): Contr
   }
 
   // The pulse is the backbone. It is written out in full in every bar, and the run decides how much of it is heard.
-  // Only the very first bar of the piece is without it: drone and chord alone.
+  // Only the very first bar of the piece is without it: the drone alone.
   if (bar > 0) {
-    // What a section adds takes the place of whatever the pulse had on that step, so no two strikes land together.
-    const added = LILTS[section.lilt];
-    const written = score.pulse.filter(([step]) => !added.some(([taken]) => taken === step));
-    for (const [step, loud, tier, high] of [...written, ...added]) {
+    for (const [step, loud, tier, high] of score.pulse) {
       events.push({ kind: 'tick', layer: tier < 2 ? 'benchPulse' : 'benchTension', at: step * CONTRACT_STEP, gain: loud, tier, high: high === 1 });
     }
   }
@@ -454,7 +312,7 @@ export interface ContractMix {
   /** Where the lowpass over the whole of it sits, in Hz. Low is muffled. */
   cutoff: number;
   layers: Record<ContractLayer, number>;
-  /** How much of what a run adds is let through: the other two beats, the higher tone in each chord. 0 to 1. */
+  /** How much of what a run adds is let through: the other two beats, and the one held note. 0 to 1. */
   run: number;
   /** How much of the eighths is heard: the pulse dividing once. 0 to 1. */
   tight: number;
@@ -491,14 +349,14 @@ export function contractMix(phase: ContractPhase, intensity: number, variant: Co
   const still = { run: 0, tight: 0, edge: 0, bright: 0 };
   switch (phase) {
     case 'planning':
-      // Sparse: the drone, the chords, the slow pulse and the melody.
-      return { level: 0.8, cutoff: 2400, layers: { ...none, benchDrone: 0.9, benchPad: 0.85, benchMelody: 1, benchPulse: 0.9 }, ...still };
+      // The bed and nothing else: the drone, the two beat pulse, and a struck note now and then.
+      return { level: 0.8, cutoff: 2400, layers: { ...none, benchDrone: 0.9, benchMelody: 1, benchPulse: 0.9 }, ...still };
     case 'running': {
       const press = TENSION[variant];
       return {
         level: 0.86 - LEVEL_TRIM * x,
         cutoff: 2800 + 5200 * x,
-        layers: { ...none, benchDrone: 1, benchPad: 1, benchMelody: 0.8, benchPulse: 1, benchTension: 1 },
+        layers: { ...none, benchDrone: 1, benchPad: 1, benchMelody: 1, benchPulse: 1, benchTension: 1 },
         run: 1,
         tight: press * smooth(clamp01((x - 0.12) / 0.4)),
         edge: press * clamp01((x - 0.55) / 0.45) ** 2,
@@ -507,7 +365,7 @@ export function contractMix(phase: ContractPhase, intensity: number, variant: Co
     }
     case 'paused':
       // Still there, but in the next room.
-      return { level: 0.42, cutoff: 420, layers: { ...none, benchDrone: 0.8, benchPad: 0.6, benchMelody: 0.2, benchPulse: 0.4 }, ...still };
+      return { level: 0.42, cutoff: 420, layers: { ...none, benchDrone: 0.8, benchMelody: 0.2, benchPulse: 0.4 }, ...still };
     case 'won':
       // The pulse stops. The drone stays under the resolution.
       return { level: 0.8, cutoff: 3200, layers: { ...none, benchDrone: 0.7 }, ...still };

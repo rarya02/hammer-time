@@ -1,4 +1,4 @@
-import { CONTRACT_BAR, CONTRACT_LAYERS, CONTRACT_STEP, composeContractBar, type ContractEvent, type ContractLayer, type ContractVariant, type Tier } from './contractMusic';
+import { CONTRACT_BAR, CONTRACT_DRONE, CONTRACT_LAYERS, CONTRACT_STEP, composeContractBar, type ContractEvent, type ContractLayer, type ContractVariant, type Tier } from './contractMusic';
 import { BELL, GLASS, padNote, startDrone, struckNote, tick, type Drone } from './voices';
 
 /**
@@ -14,8 +14,8 @@ import { BELL, GLASS, padNote, startDrone, struckNote, tick, type Drone } from '
  * sound that is already scheduled, so they are heard at once and not a bar
  * later. Three gates let through what a run adds, then the eighths, then the
  * sixteenths. And one slow signal, the strain, bends everything else as it
- * rises: the pitch of the tick, the drone's filter, the filter on the
- * chords, and how fast the thin held tone at the top beats.
+ * rises: the pitch of the tick, the drone's filter, the filter on the one
+ * held note of a run, and how fast the thin tone at the top beats.
  */
 
 /** How far the strain bends each thing it touches when the lock bit is at its flip. */
@@ -26,11 +26,14 @@ const BEND = {
   click: 900,
   /** The drone's filter, in Hz. */
   drone: 230,
-  /** The filter on the held chords, in Hz. */
+  /** The filter on the held note of a run, in Hz. */
   pad: 1300,
   /** One of the two sines of the held tone against the other, in cents. Their beating goes from slow to fast. */
   wire: 15,
 };
+
+/** How loud the one held note of a run is. It sits under the drone. */
+const HELD_LEVEL = 0.06;
 
 export interface Pressure {
   run: number;
@@ -78,7 +81,7 @@ export class ContractPlayer {
       this.mode[layer] = mode;
     }
 
-    // The melody rings on in an echo three steps behind, as the title's does. On The Wall it is longer and comes back more often.
+    // A struck note rings on in an echo three steps behind, as the title's melody does. On The Wall it is longer and comes back more often.
     const echo = ac.createDelay(2);
     echo.delayTime.value = CONTRACT_STEP * (wall ? 6 : 3);
     const feedback = ac.createGain();
@@ -125,15 +128,13 @@ export class ContractPlayer {
     return this.drone !== null;
   }
 
-  /** Begin the piece from its first bar. */
-  /** `under` is the length of the crossfade it starts under, or 0 when it starts out of silence. */
+  /** Begin the piece from its first bar. `under` is the length of the crossfade it starts under, or 0 when it starts out of silence. */
   start(at: number, under = 0): void {
     if (this.drone) return;
     this.bar = 0;
     this.nextBarAt = at;
     this.strain?.start(at);
-    // A low A, and the E above it. The title's drone is the same instrument on D.
-    this.drone = startDrone(this.ac, at, this.mix.benchDrone, { root: 55, sub: 55, fifth: 82.41 }, this.bend.drone, under);
+    this.drone = startDrone(this.ac, at, this.mix.benchDrone, CONTRACT_DRONE, this.bend.drone, under);
     this.startHeld(at);
   }
 
@@ -186,8 +187,8 @@ export class ContractPlayer {
   }
 
   /**
-   * The end of a run. A win is the melody climbing the home chord, with the
-   * chord swelling in under it. A failure is a low note falling an octave and
+   * The end of a run. A win is struck notes climbing the home chord, with the
+   * chord swelling in under it: the one chord in the piece. A failure is a low note falling an octave and
    * going out.
    */
   resolve(kind: 'won' | 'failed', at: number): void {
@@ -270,8 +271,8 @@ export class ContractPlayer {
         this.drone?.fifth.setTargetAtTime(0.03 * e.fifth, t, 3);
         break;
       case 'pad':
-        // The Wall's chords are hollow: no saw in them, and a lower filter.
-        padNote(this.ac, t, e.freq, e.dur, 0.047 * e.gain, e.run ? this.padRun : this.mix.benchPad, { saw: wall ? 0 : 0.3, cutoff: wall ? 700 : 900, open: this.bend.pad });
+        // The one held note of a run. The Wall's is hollow: no saw in it, and a lower filter.
+        padNote(this.ac, t, e.freq, e.dur, HELD_LEVEL * e.gain, this.padRun, { saw: wall ? 0 : 0.3, cutoff: wall ? 700 : 900, open: this.bend.pad });
         break;
       case 'note':
         struckNote(this.ac, t, e.freq, e.dur, (wall ? 0.085 : 0.1) * e.gain, this.melodyIn, wall ? BELL : GLASS);

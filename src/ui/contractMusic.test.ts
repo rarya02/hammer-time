@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONTRACT_BAR,
+  CONTRACT_DRONE,
   CONTRACT_LAYERS,
   CONTRACT_SECTION_BARS,
   CONTRACT_STEP,
@@ -8,11 +9,9 @@ import {
   CONTRACT_VARIANTS,
   RESULT_HOLD,
   composeContractBar,
-  contractChord,
   contractCycleBars,
+  contractFigures,
   contractMix,
-  contractNod,
-  contractPhrases,
   type ContractEvent,
   type ContractVariant,
 } from './contractMusic';
@@ -34,32 +33,19 @@ const shape = (events: ContractEvent[]) => of(events, 'note').map((e) => `${e.at
 const step = (e: { at: number }) => Math.round(e.at / CONTRACT_STEP);
 const onGrid = (e: { at: number }, every: number) => Math.abs(e.at / CONTRACT_STEP / every - Math.round(e.at / CONTRACT_STEP / every)) < 1e-6;
 /** What is written for a bar less what only a run lets through: this is what a player hears while planning. */
-const planned = (events: ContractEvent[]) => events.filter((e) => !(e.kind === 'tick' && e.tier > 0) && !(e.kind === 'pad' && e.run));
+const planned = (events: ContractEvent[]) => events.filter((e) => !(e.kind === 'tick' && e.tier > 0) && e.kind !== 'pad');
 
 /** Every pitched note in a stretch of either piece. */
 const pitched = (events: (MusicEvent | ContractEvent)[]) => events.flatMap((e) => (e.kind === 'pad' || e.kind === 'note' ? [e.freq] : []));
-/** The note heard most. */
-const commonest = (freqs: number[]) => {
-  const count = new Map<string, number>();
-  for (const f of freqs) count.set(noteOf(f), (count.get(noteOf(f)) ?? 0) + 1);
-  return [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
-};
 /** A melody as the steps between its notes, in semitones: the same tune in any key reads the same. */
 const contour = (freqs: number[]) => freqs.slice(1).map((f, i) => Math.round(12 * Math.log2(f / freqs[i])));
-/** Every stretch of four notes in a melody, as three steps. */
-const runs = (c: number[]) => Array.from({ length: Math.max(0, c.length - 2) }, (_, i) => c.slice(i, i + 3).join(','));
+/** Struck notes per minute over a stretch of bars. */
+const perMinute = (stretch: { kind: string }[][], bar: number) => (stretch.flat().filter((e) => e.kind === 'note').length / (stretch.length * bar)) * 60;
+/** Three times round a variant's form, since no two are quite alike. */
+const long = (variant: ContractVariant) => bars(variant, 0, contractCycleBars(variant) * 3);
 
-describe('the title theme and the contract theme: one soundtrack, two pieces', () => {
+describe('the title theme and the contract theme: one soundtrack, a piece and a bed', () => {
   const title = Array.from({ length: CYCLE_BARS }, (_, bar) => composeBar(bar));
-  const contract = cycle('attack');
-  /** The title's melody as it is first heard: the notes of its first phrase. */
-  const titleOpening = () => {
-    for (let bar = 0; bar < CYCLE_BARS; bar += 2) {
-      const notes = [...title[bar], ...title[bar + 1]].flatMap((e) => (e.kind === 'note' ? [e.freq] : []));
-      if (notes.length) return notes;
-    }
-    return [];
-  };
 
   it('differs in tempo: the contract theme moves at a moderate pace, the title drifts', () => {
     expect(TITLE_THEME.bpm).toBeCloseTo(60 / (STEP * 4));
@@ -78,91 +64,111 @@ describe('the title theme and the contract theme: one soundtrack, two pieces', (
     expect(CONTRACT_THEME.mode).toBe(TITLE_THEME.mode);
     // The home note of one is the fifth of the other.
     expect((NAMES.indexOf(CONTRACT_THEME.tonic) - NAMES.indexOf(TITLE_THEME.tonic) + 12) % 12).toBe(7);
-    // What is declared is what is written.
-    expect(commonest(title.flatMap(pitched))).toBe(TITLE_THEME.tonic);
-    expect(commonest(contract.flatMap(pitched))).toBe(CONTRACT_THEME.tonic);
-    expect(commonest(cycle('wall').flatMap(pitched))).toBe(CONTRACT_THEME.tonic);
-    const titleSet = new Set(title.flatMap(pitched).map(noteOf));
-    const contractSet = new Set(contract.flatMap(pitched).map(noteOf));
-    expect([...titleSet].sort()).toEqual([...minorKey(TITLE_THEME.tonic)].sort());
-    expect([...contractSet].sort()).toEqual([...minorKey(CONTRACT_THEME.tonic)].sort());
-    // Related, and not the same: one note of each is not in the other.
-    expect([...contractSet].filter((n) => titleSet.has(n))).toHaveLength(6);
-    expect([...contractSet].filter((n) => !titleSet.has(n))).toEqual(['B']);
-    expect([...titleSet].filter((n) => !contractSet.has(n))).toEqual(['A#']);
+    expect(KEY.filter((n) => minorKey(TITLE_THEME.tonic).includes(n))).toHaveLength(6);
+    // What is declared is what is written. The drone sits on the home note, with its fifth above.
+    expect(noteOf(CONTRACT_DRONE.root)).toBe(CONTRACT_THEME.tonic);
+    expect(noteOf(CONTRACT_DRONE.sub)).toBe(CONTRACT_THEME.tonic);
+    expect(noteOf(CONTRACT_DRONE.fifth)).toBe('E');
+    for (const f of title.flatMap(pitched)) expect(minorKey(TITLE_THEME.tonic)).toContain(noteOf(f));
+    for (const variant of CONTRACT_VARIANTS) for (const f of long(variant).flatMap(pitched)) expect(KEY, variant).toContain(noteOf(f));
   });
 
   it('is played on the same instruments, with no drums and no sequenced bass', () => {
-    expect([...CONTRACT_THEME.instruments]).toEqual([...TITLE_THEME.instruments]);
     const titleKinds = new Set(title.flat().map((e) => e.kind as string));
     for (const variant of CONTRACT_VARIANTS) {
-      const kinds = new Set(cycle(variant).flat().map((e) => e.kind as string));
+      const kinds = new Set(long(variant).flat().map((e) => e.kind as string));
       // Nothing the title does not have.
       for (const kind of kinds) expect(titleKinds.has(kind), `${variant} ${kind}`).toBe(true);
       expect([...kinds].sort()).toEqual(['drone', 'note', 'pad', 'tick']);
     }
-    // The same kind of chord: swelled in and held for two bars.
-    for (const e of contract.flatMap((b) => of(b, 'pad'))) expect(e.dur).toBeCloseTo(CONTRACT_BAR * 2);
     // Each has its own layers in the mixer.
     expect(CONTRACT_LAYERS.filter((l) => (MUSIC_LAYERS as readonly string[]).includes(l))).toEqual([]);
   });
 
-  it('differs in melody: no stretch of four notes in one follows the other, in any key', () => {
-    const theme = titlePhrases().map(contour);
-    expect(theme.length).toBeGreaterThan(15);
-    const themeRuns = new Set(theme.flatMap(runs));
-    expect(themeRuns.size).toBeGreaterThan(5);
-    const themeWhole = new Set(theme.map((c) => c.join(',')));
+  it('is far sparser than the title: under a third of its melody notes a minute', () => {
+    const theme = perMinute(title, BAR);
+    // The title is not busy either: a note every five seconds or so.
+    expect(theme).toBeGreaterThan(10);
     for (const variant of CONTRACT_VARIANTS) {
-      const phrases = contractPhrases(variant);
-      expect(phrases.length, variant).toBeGreaterThan(8);
-      for (const phrase of phrases) {
-        const c = contour(phrase);
-        for (const run of runs(c)) expect(themeRuns.has(run), `${variant}: ${run}`).toBe(false);
-        // And no phrase is one of the title's from end to end.
-        expect(themeWhole.has(c.join(',')), `${variant}: ${c.join(',')}`).toBe(false);
+      for (let cycle = 0; cycle < 3; cycle++) {
+        const rate = perMinute(bars(variant, cycle * contractCycleBars(variant), contractCycleBars(variant)), CONTRACT_BAR);
+        expect(rate, `${variant} cycle ${cycle}`).toBeGreaterThan(0);
+        expect(rate, `${variant} cycle ${cycle}`).toBeLessThan(theme / 3);
+        expect(rate, `${variant} cycle ${cycle}`).toBeLessThan(4);
       }
     }
   });
 
-  it('has a way of moving of its own: it strikes a note again, which the title never does', () => {
-    const repeats = (phrase: number[]) => contour(phrase).includes(0);
-    expect(titlePhrases().filter(repeats)).toEqual([]);
+  it('has no melody: one struck note or two, and then a long stretch of drone and pulse alone', () => {
     for (const variant of CONTRACT_VARIANTS) {
-      const phrases = contractPhrases(variant);
-      expect(phrases.filter(repeats).length / phrases.length, variant).toBeGreaterThan(0.5);
+      // Every figure in the pool is one note or two.
+      for (const figure of contractFigures(variant)) expect([1, 2], variant).toContain(figure.length);
+      expect(contractFigures(variant).some((f) => f.length === 1), variant).toBe(true);
+      expect(contractFigures(variant).some((f) => f.length === 2), variant).toBe(true);
+
+      const stretch = long(variant);
+      const withNotes = stretch.flatMap((events, bar) => (of(events, 'note').length ? [bar] : []));
+      // A figure never runs over into the next bar, and is never more than two notes as written.
+      for (const bar of withNotes) expect(of(stretch[bar], 'note').length, `${variant} bar ${bar}`).toBeLessThanOrEqual(2);
+      // At least a quarter of a minute between one figure and the next, and usually much more.
+      const gaps = withNotes.slice(1).map((bar, i) => bar - withNotes[i]);
+      expect(Math.min(...gaps) * CONTRACT_BAR, variant).toBeGreaterThan(15);
+      expect((gaps.reduce((a, b) => a + b, 0) / gaps.length) * CONTRACT_BAR, variant).toBeGreaterThan(22);
+      // Nine bars in ten have no note in them at all.
+      expect(withNotes.length / stretch.length, variant).toBeLessThan(0.12);
+      // The piece opens on a long stretch of the bed alone.
+      expect(withNotes[0], variant).toBeGreaterThanOrEqual(8);
+    }
+    // The title, for contrast, has a note in most of its bars once it is going.
+    expect(title.filter((events) => events.some((e) => e.kind === 'note')).length / title.length).toBeGreaterThan(0.4);
+  });
+
+  it('has no chord progression: no chords at all while planning, and one held note in a run', () => {
+    // The title moves through several chords, each of three notes or more.
+    const chords = title.flatMap((events) => {
+      const tones = events.flatMap((e) => (e.kind === 'pad' ? [noteOf(e.freq)] : []));
+      return tones.length ? [tones] : [];
+    });
+    for (const tones of chords) expect(tones.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(chords.map((t) => [...t].sort().join(' '))).size).toBeGreaterThanOrEqual(4);
+
+    for (const variant of CONTRACT_VARIANTS) {
+      const stretch = long(variant);
+      const held = stretch.flatMap((events) => of(events, 'pad'));
+      expect(held.length, variant).toBeGreaterThan(0);
+      // Never more than one at a time: one a bar at most, on an even bar, lasting two bars.
+      stretch.forEach((events, bar) => {
+        expect(of(events, 'pad').length, `${variant} bar ${bar}`).toBeLessThanOrEqual(1);
+        if (bar % 2 === 1) expect(of(events, 'pad'), `${variant} bar ${bar}`).toEqual([]);
+      });
+      for (const e of held) expect(e.dur).toBeCloseTo(CONTRACT_BAR * 2);
+      // And it is always the same note, so nothing progresses.
+      expect(new Set(held.map((e) => Math.round(e.freq))).size, variant).toBe(1);
+      // It belongs to the run. While planning, and while paused, that layer is shut.
+      expect(contractMix('planning', 0.5, variant).layers.benchPad, variant).toBe(0);
+      expect(contractMix('paused', 0.5, variant).layers.benchPad, variant).toBe(0);
+      expect(contractMix('planning', 0.5, variant).run, variant).toBe(0);
+      expect(contractMix('running', 0, variant).layers.benchPad, variant).toBeGreaterThan(0);
+      // What is left while planning is the drone, the pulse and the few struck notes.
+      expect(new Set(stretch.flatMap(planned).map((e) => e.kind)), variant).toEqual(new Set(['drone', 'tick', 'note']));
     }
   });
 
-  it('nods to the title once: its first three notes, a fifth up, and then it goes its own way', () => {
-    const opening = contour(titleOpening()).slice(0, 2);
-    expect(opening).toHaveLength(2);
-    const nod = contractNod();
-    expect(contour(nod).slice(0, 2)).toEqual(opening);
-    // The same three notes moved from D to A.
-    expect(nod.slice(0, 3).map(noteOf)).toEqual(titleOpening().slice(0, 3).map((f) => noteOf(f * 2 ** (7 / 12))));
-    // After them it does what the title never does.
-    expect(contour(nod)).toContain(0);
-    expect(nod.length).toBeGreaterThan(3);
-
-    // No other phrase of any variant opens that way.
-    const opensLikeTitle = (phrase: number[]) => contour(phrase).slice(0, 2).join(',') === opening.join(',');
-    expect(contractPhrases('attack').filter(opensLikeTitle)).toEqual([nod]);
-    expect(contractPhrases('defend').filter(opensLikeTitle)).toEqual([]);
-    expect(contractPhrases('wall').filter(opensLikeTitle)).toEqual([]);
-
-    // And it is heard once each time round the form, in the same place.
-    const heard = (from: number) => {
-      const at: number[] = [];
-      const length = contractCycleBars('attack');
-      for (let bar = from; bar < from + length; bar += 2) {
-        const notes = [...composeContractBar('attack', bar), ...composeContractBar('attack', bar + 1)].flatMap((e) => (e.kind === 'note' ? [e.freq] : []));
-        if (notes.length === nod.length && notes.every((f, i) => Math.abs(f - nod[i]) < 0.01)) at.push(bar - from);
+  it('no longer nods to the title: nothing in it is three notes long, and nothing opens as the title does', () => {
+    // The title's melody, as it is first heard.
+    let opening: number[] = [];
+    for (let bar = 0; bar < CYCLE_BARS && !opening.length; bar += 2) opening = [...title[bar], ...title[bar + 1]].flatMap((e) => (e.kind === 'note' ? [e.freq] : []));
+    expect(opening.length).toBeGreaterThanOrEqual(3);
+    const first = contour(opening)[0];
+    for (const variant of CONTRACT_VARIANTS) {
+      for (const figure of contractFigures(variant)) {
+        expect(figure.length, variant).toBeLessThan(3);
+        if (figure.length === 2) expect(contour(figure)[0], variant).not.toBe(first);
       }
-      return at;
-    };
-    expect(heard(0)).toHaveLength(1);
-    expect(heard(contractCycleBars('attack'))).toEqual(heard(0));
+    }
+    // The title never strikes a note twice running. Here that is one of the few figures there are.
+    expect(titlePhrases().filter((phrase) => contour(phrase).includes(0))).toEqual([]);
+    for (const variant of CONTRACT_VARIANTS) expect(contractFigures(variant).some((f) => f.length === 2 && contour(f)[0] === 0), variant).toBe(true);
   });
 
   it('has a level in the mixer for every layer of both', () => {
@@ -215,7 +221,7 @@ describe('the contract score', () => {
       for (const events of cycle(variant)) {
         for (const f of pitched(events)) expect(KEY, `${variant} ${f}`).toContain(noteOf(f));
       }
-      for (const phrase of contractPhrases(variant)) for (const f of phrase) expect(KEY, `${variant} ${f}`).toContain(noteOf(f));
+      for (const figure of contractFigures(variant)) for (const f of figure) expect(KEY, `${variant} ${f}`).toContain(noteOf(f));
     }
   });
 
@@ -248,7 +254,7 @@ describe('the contract score', () => {
         // The strike on the bar line is the firmest of them.
         const downbeat = backbone.find((e) => step(e) === 0)!;
         for (const e of of(events, 'tick')) expect(e.gain).toBeLessThanOrEqual(downbeat.gain);
-        // A drone and a chord under it in every bar or the one before.
+        // And the drone under it in every bar.
         expect(of(events, 'drone')).toHaveLength(1);
       });
     }
@@ -278,22 +284,17 @@ describe('the contract score', () => {
     }
   });
 
-  it('is sparse while planning: a run adds beats and a higher note to each chord, and takes nothing away', () => {
+  it('is a bed while planning: the drone and two ticks a bar, and a run adds the other beats and one held note', () => {
     for (const variant of CONTRACT_VARIANTS) {
       cycle(variant).forEach((events, bar) => {
         if (bar === 0) return;
         const light = planned(events);
-        expect(of(light, 'tick').length, variant).toBeGreaterThanOrEqual(2);
-        expect(of(light, 'tick').length, variant).toBeLessThanOrEqual(3);
+        // Exactly the two beat pulse: the first beat and the third.
+        expect(of(light, 'tick').map(step), `${variant} bar ${bar}`).toEqual([0, 8]);
         expect(of(light, 'tick').length, variant).toBeLessThan(of(events, 'tick').length / 2);
+        // A run takes nothing away. The few struck notes are the same either way.
         expect(of(light, 'note'), variant).toEqual(of(events, 'note'));
-        if (bar % 2 === 0) {
-          expect(of(light, 'pad').length, variant).toBeGreaterThanOrEqual(3);
-          expect(of(events, 'pad').length, variant).toBe(of(light, 'pad').length + 1);
-          // The note a run adds is the highest of the chord.
-          const added = of(events, 'pad').find((e) => e.run)!;
-          for (const e of of(light, 'pad')) expect(added.freq).toBeGreaterThan(e.freq);
-        }
+        expect(of(light, 'pad'), variant).toEqual([]);
       });
     }
   });
@@ -307,56 +308,62 @@ describe('the contract score', () => {
       const first = bars(variant, 0, length).map(shape);
       const second = bars(variant, length, length).map(shape);
       expect(second, variant).not.toEqual(first);
-      // Many different bars, not one bar on a loop.
-      expect(new Set(first).size, variant).toBeGreaterThan(8);
-      // And a good many leave the melody out, so it breathes.
-      expect(first.filter((s) => s === '').length, variant).toBeGreaterThan(16);
-      // The chords move as well.
-      expect(new Set(Array.from({ length }, (_, bar) => contractChord(variant, bar))).size, variant).toBeGreaterThanOrEqual(4);
+      // No figure is heard twice running.
+      const heard = long(variant).map(shape).filter((s) => s !== '').map((s) => s.replace(/[\d.]+:/g, ''));
+      for (let i = 1; i < heard.length; i++) if (i % (heard.length / 3) !== 0) expect(heard[i], `${variant} figure ${i}`).not.toBe(heard[i - 1]);
+      // The drone drifts from one stretch to the next, which is most of what changes while planning.
+      const drift = new Set(bars(variant, 0, length).map((events) => of(events, 'drone')[0].cutoff));
+      expect(drift.size, variant).toBeGreaterThanOrEqual(5);
+      // The held note of a run breathes out now and then.
+      const holding = bars(variant, 0, length).filter((_, bar) => bar % 2 === 0).map((events) => of(events, 'pad').length);
+      expect(holding.filter((n) => n === 0).length, variant).toBeGreaterThanOrEqual(4);
+      expect(holding.filter((n) => n === 1).length, variant).toBeGreaterThanOrEqual(holding.length / 2);
     }
   });
 
-  it('gives Act 2 and The Wall variations of their own on the one piece', () => {
+  it('gives Act 2 and The Wall light variations of their own on the one bed', () => {
     const whole = (variant: ContractVariant) => JSON.stringify(bars(variant, 0, 16));
     expect(whole('defend')).not.toBe(whole('attack'));
     expect(whole('wall')).not.toBe(whole('attack'));
     expect(whole('wall')).not.toBe(whole('defend'));
-    const chords = (variant: ContractVariant) => Array.from({ length: contractCycleBars(variant) }, (_, bar) => contractChord(variant, bar));
+    const notes = (variant: ContractVariant) => long(variant).flatMap((e) => of(e, 'note'));
+    const heldNote = (variant: ContractVariant) => noteOf(long(variant).flatMap((e) => of(e, 'pad'))[0].freq);
 
-    // Defending is steadier. Every melody note is on a beat, and attacking pushes between them.
-    const melody = (variant: ContractVariant) => cycle(variant).flatMap((e) => of(e, 'note'));
-    expect(melody('defend').filter((e) => !onGrid(e, 4))).toEqual([]);
-    expect(melody('attack').filter((e) => !onGrid(e, 4)).length).toBeGreaterThan(30);
+    // Defending is steadier. Every struck note is on a beat, and attacking puts them between.
+    expect(notes('defend').filter((e) => !onGrid(e, 4))).toEqual([]);
+    expect(notes('attack').filter((e) => onGrid(e, 4)).length).toBeLessThan(notes('attack').length / 3);
+    // Its figures come at even distances, where the others drift a bar either way.
+    const figureBars = (variant: ContractVariant) => long(variant).flatMap((events, bar) => (of(events, 'note').length ? [bar % CONTRACT_SECTION_BARS] : []));
+    expect(new Set(figureBars('defend')).size).toBe(1);
+    expect(new Set(figureBars('attack')).size).toBeGreaterThan(2);
     // Its pulse divides once, into eighths, and no further.
     const ticks = cycle('defend').flatMap((e) => of(e, 'tick'));
     expect(ticks.filter((e) => !onGrid(e, 2))).toEqual([]);
     expect(ticks.some((e) => e.tier === 3)).toBe(false);
     expect(cycle('attack').flatMap((e) => of(e, 'tick')).some((e) => e.tier === 3)).toBe(true);
-    // And it leans on the major chords of the key, where attacking sits on the minor.
-    const major = (names: string[]) => names.filter((n) => /^[A-G]$/.test(n)).length / names.length;
-    expect(major(chords('defend'))).toBeGreaterThan(0.5);
-    expect(major(chords('attack'))).toBeLessThan(0.5);
+    // The note a run holds is the minor third for the attack, and the plain fifth for the defense.
+    expect(heldNote('attack')).toBe('C');
+    expect(heldNote('defend')).toBe('E');
 
-    // The Wall has no thirds: bare, cold chords, in what is written as well as in name.
-    for (const name of new Set(chords('wall'))) expect(name).toMatch(/5$/);
-    for (let bar = 0; bar < contractCycleBars('wall'); bar += 2) {
-      const pads = of(composeContractBar('wall', bar), 'pad');
-      const low = Math.min(...pads.map((e) => e.freq));
-      for (const e of pads) expect([0, 7]).toContain(((Math.round(12 * Math.log2(e.freq / low)) % 12) + 12) % 12);
-    }
-    // And it is the emptiest of the three.
-    const count = (variant: ContractVariant) => cycle(variant).reduce((n, e) => n + of(e, 'note').length + of(e, 'tick').length, 0);
+    // The Wall has no thirds anywhere: home notes and fifths only, the held note included.
+    for (const f of long('wall').flatMap(pitched)) expect(['A', 'E']).toContain(noteOf(f));
+    // Its bell is higher and rarer than the others' struck notes.
+    const average = (variant: ContractVariant) => notes(variant).reduce((sum, e) => sum + e.freq, 0) / notes(variant).length;
+    expect(average('wall')).toBeGreaterThan(average('attack') * 1.3);
+    expect(notes('wall').length).toBeLessThan(notes('attack').length * 0.8);
+    // And it is the emptiest of the three, in a run as well.
+    const count = (variant: ContractVariant) => cycle(variant).reduce((n, e) => n + of(e, 'note').length + of(e, 'tick').length + of(e, 'pad').length, 0);
     expect(count('wall')).toBeLessThan(count('attack') * 0.6);
     expect(count('wall')).toBeLessThan(count('defend'));
   });
 });
 
 describe('the contract mix', () => {
-  it('is sparse while a pattern is planned: the drone, the chords, the melody and the slow pulse', () => {
+  it('is a bed while a pattern is planned: the drone, the slow pulse and the few struck notes', () => {
     for (const variant of CONTRACT_VARIANTS) {
       const mix = contractMix('planning', 0.9, variant);
       expect(mix.layers.benchDrone).toBeGreaterThan(0);
-      expect(mix.layers.benchPad).toBeGreaterThan(0);
+      expect(mix.layers.benchPad).toBe(0);
       expect(mix.layers.benchMelody).toBeGreaterThan(0);
       expect(mix.layers.benchPulse).toBeGreaterThan(0);
       expect(mix.layers.benchTension).toBe(0);
@@ -372,7 +379,7 @@ describe('the contract mix', () => {
       expect(last.run).toBe(1);
       expect(last.layers.benchTension).toBeGreaterThan(0);
       expect(last.layers.benchPulse).toBeGreaterThanOrEqual(planning.layers.benchPulse);
-      expect(last.layers.benchPad).toBeGreaterThanOrEqual(planning.layers.benchPad);
+      expect(last.layers.benchPad).toBeGreaterThan(planning.layers.benchPad);
       expect(last.cutoff).toBeGreaterThan(planning.cutoff);
       // With the lock bit full it is the four beats and nothing more.
       expect([last.tight, last.edge, last.bright]).toEqual([0, 0, 0]);
@@ -433,7 +440,7 @@ describe('the contract mix', () => {
     expect([paused.run, paused.tight, paused.edge, paused.bright]).toEqual([0, 0, 0, 0]);
     expect(paused.layers.benchMelody).toBeLessThan(planning.layers.benchMelody);
     expect(paused.layers.benchPulse).toBeLessThan(planning.layers.benchPulse);
-    expect(paused.layers.benchPad).toBeLessThan(planning.layers.benchPad);
+    expect(paused.layers.benchPad).toBe(0);
     // It is thin, not gone.
     expect(paused.layers.benchDrone).toBeGreaterThan(0);
     expect(paused.layers.benchPulse).toBeGreaterThan(0);
